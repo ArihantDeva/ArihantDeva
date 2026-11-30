@@ -24,7 +24,7 @@
 
 An agent is a model plus everything you put around it: somewhere to look things up, a way to tell a broken tool call from a slow one, a room it cannot walk out of, and eventually a body. I build those parts, in that order, and ship each one as MIT open source.
 
-<img src="./assets/numbers.svg" width="100%" alt="By the numbers: 144 GitHub stars, 1,133 npm downloads a month, 8 own public repos, 36,550 job boards mapped.">
+<img src="./assets/numbers.svg" width="100%" alt="By the numbers: 144 GitHub stars, 1,149 npm downloads a month, 8 own public repos, 36,550 job boards mapped.">
 
 <sub>As of 2026-11-30, from the public GitHub and npm APIs. <a href="#l1--now">↓ One layer down: L1 · Now</a></sub>
 
