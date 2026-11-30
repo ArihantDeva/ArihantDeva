@@ -161,28 +161,6 @@ def walk(elem, tx=0.0, ty=0.0):
         yield from walk(child, cx, cy)
 
 
-# ── known upstream defects ───────────────────────────────────────────────────
-# The schematic plates are not drawn here: they are the site's own geometry,
-# executed from arihantdeva.com/src/Projects.jsx and serialised verbatim. Callout()
-# in that source has a real bug -- its number badge sits at tx+/-12 and its text
-# run starts at tx+/-26, and an over-long run is slid back toward the edge instead
-# of being refitted, so the run lands on the badge (and on Jarvis, past the edge).
-#
-# Three repairs were attempted and each was worse than the defect, so the source
-# is reproduced faithfully and the flaws are declared here instead of being
-# silently redrawn. Anything NOT listed still fails the gate.
-KNOWN_UPSTREAM = {
-    # (file, kind): reason
-    ("schematic-hunt.svg", "occlusion"): "Callout badge under its own text run (site bug)",
-    ("schematic-hunt.svg", "text-overlap"): "Callout badge under its own text run (site bug)",
-    ("schematic-artemis.svg", "text-overlap"): "Callout badge under its own text run (site bug)",
-    ("schematic-jarvis.svg", "text-overlap"): "Callout badge under its own text run (site bug)",
-    ("schematic-artemis.svg", "overflow-x"): "Callout run longer than the gap to the sheet edge (site bug)",
-    ("schematic-hunt.svg", "overflow-x"): "Callout run longer than the gap to the sheet edge (site bug)",
-    ("schematic-jarvis.svg", "overflow-x"): "Callout run longer than the gap to the sheet edge (site bug)",
-}
-
-
 def check(path, verbose=False):
     issues = []
     tree = ET.parse(path)
@@ -384,7 +362,7 @@ def main():
     verbose = "--verbose" in sys.argv
     paths = sorted(glob.glob(os.path.join(ASSETS, "*.svg")))
     if not paths:
-        sys.exit("no assets/*.svg — run scripts/render.mjs first")
+        sys.exit("no assets/*.svg, run scripts/render.mjs first")
 
     all_issues = []
     total_text = 0
@@ -393,19 +371,6 @@ def main():
         total_text += len([e for e in ET.parse(p).getroot().iter(f"{NS}text")])
 
     by_kind = {}
-    # Split known-upstream defects from real ones, so the gate keeps meaning.
-    known, real = [], []
-    for name, kind, msg in all_issues:
-        (known if (name, kind) in KNOWN_UPSTREAM else real).append((name, kind, msg))
-
-    if known:
-        print(f"known-upstream  {len(known)} (declared defects in arihantdeva.com's "
-              f"Callout primitive; reproduced verbatim, see KNOWN_UPSTREAM)")
-        for name, kind, msg in known:
-            print(f"  {name:24} {kind:12} {KNOWN_UPSTREAM[(name, kind)]}")
-        print()
-
-    all_issues = real
     for name, kind, msg in all_issues:
         by_kind.setdefault(kind, []).append((name, msg))
 

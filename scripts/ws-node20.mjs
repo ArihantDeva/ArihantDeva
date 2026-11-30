@@ -3,7 +3,7 @@
 //
 // Handles exactly what the DevTools protocol needs over ws://localhost: text
 // frames, client masking, fragmentation, ping/pong, close. No TLS, no
-// extensions, no compression — the peer is always a local debugger that these
+// extensions, no compression, the peer is always a local debugger that these
 // scripts launched themselves.
 
 import { createHash, randomBytes } from "node:crypto";

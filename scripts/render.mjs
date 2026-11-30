@@ -1,6 +1,6 @@
 // Draws every image in assets/ and regenerates README.md from README.tmpl.md.
 //
-// Shape: hero, then a strip of numbers. The projects are not drawn here — they
+// Shape: hero, then a strip of numbers. The projects are not drawn here, they
 // are arihantdeva.com's own schematics, executed from the site's Projects.jsx by
 // scripts/render-schematics.mjs, so the two pages cannot disagree about what a
 // project is or what it looks like.
@@ -320,7 +320,7 @@ function main() {
   const argv = process.argv.slice(2);
   const statsPath = join(ROOT, "data/stats.json");
   if (!existsSync(statsPath)) {
-    console.error("data/stats.json missing — run scripts/stats.mjs first");
+    console.error("data/stats.json missing, run scripts/stats.mjs first");
     process.exit(1);
   }
   const s = JSON.parse(readFileSync(statsPath, "utf8"));

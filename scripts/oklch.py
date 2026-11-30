@@ -82,7 +82,7 @@ def main():
         return
 
     if "--js" in sys.argv or True:
-        print("// generated from arihantdeva.com :root — do not hand-edit")
+        print("// generated from arihantdeva.com :root, do not hand-edit")
         print("export const PALETTE = {")
         for k, v in out.items():
             print(f'  {k}: "{v}",')
