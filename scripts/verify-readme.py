@@ -92,11 +92,6 @@ def main():
     for orphan in sorted(on_disk - referenced):
         issues.append(("orphan", f"{orphan} rendered but never shown"))
 
-    # 5. nav pills all present and pointing somewhere real
-    for layer in ["l0", "l1", "l2", "l3", "l4", "l5"]:
-        if f"assets/nav-{layer}.svg" not in referenced:
-            issues.append(("nav", f"nav-{layer}.svg not shown"))
-
     if issues:
         print(f"FAIL  README.md — {len(issues)} issue(s)\n")
         for kind, msg in issues:

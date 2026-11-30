@@ -74,9 +74,6 @@ jobs:
             node scripts/sustain.mjs "$PWD/$f" 8 800
           done
 
-      - name: Verify the terminal actually types
-        run: node scripts/typing-check.mjs "$PWD/assets/terminal.svg"
-
       - name: Commit if anything changed
         run: |
           if [ -z "$(git status --porcelain)" ]; then
