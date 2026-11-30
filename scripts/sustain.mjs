@@ -37,6 +37,14 @@ const chrome = spawn(
   CHROME,
   [
     "--headless=new",
+    // A throwaway profile in a temp dir, driven over CDP for a few hundred
+    // milliseconds, so the sandbox buys nothing here and its absence is what
+    // makes this run in CI. Chrome's own sandbox needs a setuid helper and a
+    // writable /dev/shm, neither of which a container job reliably has: without
+    // these flags it dies with SIGTRAP before binding a port.
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile}`,
     "--disable-extensions",
