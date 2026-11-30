@@ -56,9 +56,14 @@ jobs:
       - name: Render images and README
         run: node scripts/render.mjs
 
-      # One named animation per project. Pure geometry plus CSS, no JSX and no
-      # network fetch, so it runs here alongside the rest of the render.
-      - name: Render project motifs
+      # The twelve project diagrams are generated from d3 layouts, d3 chord and
+      # force simulations, and simplex noise, so the dependency tree has to exist
+      # before they can be drawn. It is pinned by package-lock.json, which is why
+      # this is `npm ci` and not `npm install`.
+      - name: Install render dependencies
+        run: npm ci
+
+      - name: Render project diagrams
         run: node scripts/render-plates.mjs
 
       # A render that produces clipped text, tofu, or a dead nav link must never
