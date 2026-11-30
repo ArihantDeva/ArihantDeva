@@ -8,7 +8,7 @@
 
 Twelve systems. Each plate is a diagram of what it actually does.
 
-**Lumina.** A wristband that reads the words you form in your mouth without speaking them. The decoding runs on the band itself, so the sound of your voice never leaves your arm, and only the finished instruction is sent onward.
+**Lumina.** A necklace that reads the words you form in your mouth without speaking them. The decoding runs on the band itself, so the sound of your voice never leaves your arm, and only the finished instruction is sent onward.
 
 <a href="https://www.luminawearables.com/"><img src="./assets/plate-lumina.svg" width="100%" alt="Lumina: eight skin-surface channels, an on-device decoder, and a boundary that only finished instructions cross."></a>
 
