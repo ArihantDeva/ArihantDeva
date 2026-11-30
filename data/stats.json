@@ -40,7 +40,13 @@
       "forks": 0,
       "language": "Python",
       "description": "Calibrated, non-autoregressive tool-call failure prediction via single-token masking. 175 tests, honest negative results on R-Judge and Agent-SafetyBench.",
-      "topics": [],
+      "topics": [
+        "ai-agents",
+        "calibration",
+        "llm",
+        "nlp",
+        "pytorch"
+      ],
       "url": "https://github.com/ArihantDeva/janus",
       "pushedAt": "2026-11-05T02:02:33Z"
     },
@@ -79,7 +85,13 @@
       "forks": 0,
       "language": "Python",
       "description": "Partner — the collaborative agent that never forgets you. Persistent, auditable memory with honest [STRONG]/[WEAK] verdicts. Gemini 3.5 Flash · GenAI SDK · Cloud Run.",
-      "topics": [],
+      "topics": [
+        "agents",
+        "cloud-run",
+        "gemini",
+        "memory",
+        "python"
+      ],
       "url": "https://github.com/ArihantDeva/agent-partner",
       "pushedAt": "2026-08-25T07:50:36Z"
     },
@@ -89,7 +101,13 @@
       "forks": 0,
       "language": "Python",
       "description": "Open job-board explorer — 36,550 discovered company career boards (Workday, Greenhouse, Lever, Ashby, iCIMS) with a self-hosted FastAPI dashboard. MIT.",
-      "topics": [],
+      "topics": [
+        "automation",
+        "fastapi",
+        "job-search",
+        "python",
+        "scraper"
+      ],
       "url": "https://github.com/ArihantDeva/hunt",
       "pushedAt": "2026-08-25T13:07:04Z"
     }
