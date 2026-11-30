@@ -64,6 +64,19 @@ jobs:
       - name: Verify README anchors and references
         run: python3 scripts/verify-readme.py
 
+      # A one-shot entrance animation satisfies "the pixels changed" but leaves
+      # the page static for the rest of the visit. This samples each image
+      # across a full cycle and fails if the motion does not sustain.
+      - name: Verify motion sustains
+        run: |
+          set -e
+          for f in assets/*.svg; do
+            node scripts/sustain.mjs "$PWD/$f" 8 800
+          done
+
+      - name: Verify the terminal actually types
+        run: node scripts/typing-check.mjs "$PWD/assets/terminal.svg"
+
       - name: Commit if anything changed
         run: |
           if [ -z "$(git status --porcelain)" ]; then

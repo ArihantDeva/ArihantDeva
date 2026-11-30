@@ -38,6 +38,8 @@ The second is the machine around it. Six layers, each one a repository below:
 
 Maybe more interesting than either: I run agents as a team rather than as one long conversation. Every step leaves an artifact the next step can check, and the guardrails, not the prompts, do the real work.
 
+<img src="./assets/loop.svg" width="100%" alt="The agent loop: plan, build, review, verify, and around again.">
+
 <sub><a href="#l2--memory">↓ One layer down: L2 · Memory</a></sub>
 
 ## L2 · Memory
@@ -124,11 +126,21 @@ Working on agent runtimes, retrieval that has to be trusted, or hardware that ha
 
 ## How this page is made
 
-Every image here is an SVG drawn by [`scripts/render.mjs`](./scripts/render.mjs) and committed as a file: no GIFs, no JavaScript, no image service, nothing fetched from a third party when you load it. Motion is CSS keyframes, and with reduced motion turned on every image rests on its final frame.
+Every image here is an SVG drawn by [`scripts/render.mjs`](./scripts/render.mjs) and committed as a file: no GIFs, no JavaScript, no image service, nothing fetched from a third party when you load it. Motion is ambient CSS that loops: a packet descends the stack one layer at a time, the loop diagram lights each stage as the highlight passes, the terminal retypes itself and starts over. With reduced motion turned on every image rests on its finished frame instead.
 
 The Geist faces are subset to the exact characters each image draws, which is why the whole page is under a megabyte rather than tens of megabytes of embedded font.
 
-Numbers come from a public snapshot: [`scripts/stats.mjs`](./scripts/stats.mjs) reads the GitHub and npm APIs into [`data/stats.json`](./data/stats.json), and a scheduled workflow re-renders the images and this README from [`README.tmpl.md`](./README.tmpl.md) and commits the result. [`scripts/verify-svg.py`](./scripts/verify-svg.py) gates the commit: it measures real font metrics to catch text that would clip, spill past a card, render as tofu, or silently fall back to a font that was never embedded.
+Numbers come from a public snapshot: [`scripts/stats.mjs`](./scripts/stats.mjs) reads the GitHub and npm APIs into [`data/stats.json`](./data/stats.json), and a scheduled workflow re-renders the images and this README from [`README.tmpl.md`](./README.tmpl.md) and commits the result.
+
+Three gates run before anything commits, because "it looks fine" is not evidence:
+
+| Gate | What it proves |
+| --- | --- |
+| [`verify-svg.py`](./scripts/verify-svg.py) | measures real font metrics so no text clips, spills past a card, renders as tofu, or silently falls back to a face that was never embedded |
+| [`verify-readme.py`](./scripts/verify-readme.py) | resolves every anchor with GitHub's actual slug algorithm, which preserves runs of hyphens (`## L0 · Surface` → `#l0--surface`) |
+| [`sustain.mjs`](./scripts/sustain.mjs) | keeps an image open and samples it across a full cycle, so a one-shot entrance that finishes before you look fails the gate |
+
+That last one exists because a screenshot pair cannot tell a loop from an animation that already ended.
 
 <p align="center">
   <sub>arihantdeva.com · built in public · <a href="#l0--surface">top</a></sub>

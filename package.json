@@ -5,11 +5,13 @@
   "type": "module",
   "description": "GitHub profile README: every image drawn as SVG by scripts/render.mjs",
   "scripts": {
-    "build": "node scripts/stats.mjs && node scripts/render.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
+    "build": "node scripts/stats.mjs && node scripts/render.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py && npm run motion && npm run typing",
     "render": "node scripts/render.mjs",
     "stats": "node scripts/stats.mjs",
     "verify": "python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
-    "fonts": "node scripts/render.mjs --no-readme"
+    "fonts": "node scripts/render.mjs --no-readme",
+    "motion": "for f in assets/*.svg; do node scripts/sustain.mjs \"$PWD/$f\" 8 800; done",
+    "typing": "node scripts/typing-check.mjs assets/terminal.svg"
   },
   "engines": {
     "node": ">=20"
