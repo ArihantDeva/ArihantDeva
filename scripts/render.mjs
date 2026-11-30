@@ -345,8 +345,9 @@ function navPill(label, index) {
   const H = 36;
   const body = `
 <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="18" fill="${C.panel}" stroke="${C.borderHi}" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="18" fill="none" stroke="${C.amber}" stroke-opacity="0.5" class="pillRing"/>
 <g clip-path="inset(0 round 18px)">
-  <rect x="-40" y="0" width="40" height="${H}" fill="url(#g-sheen)" class="pillSheen"/>
+  <rect x="-46" y="0" width="46" height="${H}" fill="url(#g-sheen)" class="pillSheen"/>
 </g>
 <circle cx="17" cy="18" r="2.6" fill="${C.amber}" class="pillDot"/>
 ${t(32, 23, label, {
@@ -360,9 +361,15 @@ ${t(32, 23, label, {
 `;
   return frame(W, H, body, {
     title: `Jump to ${label}`,
+    // The sheen runs a continuous linear loop with no rest phase: a pill that
+    // sits still for most of its cycle fails the motion gate, and rightly.
     extraCSS: `
-.pillSheen{animation:sweep 6s ${EASE.inOut} infinite;animation-delay:${(index * 0.7).toFixed(2)}s}
-.pillDot{animation:pulseGlow 3.4s ease-in-out infinite;animation-delay:${(index * 0.4).toFixed(2)}s}
+.pillSheen{animation:pillRun 4.6s linear infinite;animation-delay:${(index * 0.55).toFixed(2)}s}
+@keyframes pillRun{from{transform:translateX(${W + 46}px)}to{transform:translateX(0)}}
+.pillDot{animation:dotBreathe 2.2s ${EASE.soft} infinite;animation-delay:${(index * 0.18).toFixed(2)}s;transform-box:fill-box;transform-origin:center}
+@keyframes dotBreathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.35)}}
+.pillRing{animation:ringBreathe 3.8s ${EASE.inOut} infinite;animation-delay:${(index * 0.31).toFixed(2)}s}
+@keyframes ringBreathe{0%,100%{stroke-opacity:.12}50%{stroke-opacity:.55}}
 `,
   });
 }

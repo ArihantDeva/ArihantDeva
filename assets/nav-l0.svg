@@ -18,8 +18,12 @@ text{font-kerning:normal}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transform:none!important}}
 
 
-.pillSheen{animation:sweep 6s cubic-bezier(0.77,0,0.175,1) infinite;animation-delay:0.00s}
-.pillDot{animation:pulseGlow 3.4s ease-in-out infinite;animation-delay:0.00s}
+.pillSheen{animation:pillRun 4.6s linear infinite;animation-delay:0.00s}
+@keyframes pillRun{from{transform:translateX(218px)}to{transform:translateX(0)}}
+.pillDot{animation:dotBreathe 2.2s cubic-bezier(0.4,0,0.2,1) infinite;animation-delay:0.00s;transform-box:fill-box;transform-origin:center}
+@keyframes dotBreathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.35)}}
+.pillRing{animation:ringBreathe 3.8s cubic-bezier(0.77,0,0.175,1) infinite;animation-delay:0.00s}
+@keyframes ringBreathe{0%,100%{stroke-opacity:.12}50%{stroke-opacity:.55}}
 
 </style>
 <linearGradient id="g-hero" x1="0" y1="0" x2="1" y2="1">
@@ -68,8 +72,9 @@ text{font-kerning:normal}
 </defs>
 
 <rect x="0.5" y="0.5" width="171" height="35" rx="18" fill="#101014" stroke="#32323E" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="171" height="35" rx="18" fill="none" stroke="#F5B544" stroke-opacity="0.5" class="pillRing"/>
 <g clip-path="inset(0 round 18px)">
-  <rect x="-40" y="0" width="40" height="36" fill="url(#g-sheen)" class="pillSheen"/>
+  <rect x="-46" y="0" width="46" height="36" fill="url(#g-sheen)" class="pillSheen"/>
 </g>
 <circle cx="17" cy="18" r="2.6" fill="#F5B544" class="pillDot"/>
 <text x="32" y="23" font-family="Geist Mono" font-size="12" font-weight="500" fill="#8B8B96" text-anchor="start" letter-spacing="1.7">SURFACE</text>
