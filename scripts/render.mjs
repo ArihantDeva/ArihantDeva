@@ -1,8 +1,9 @@
 // Draws every image in assets/ and regenerates README.md from README.tmpl.md.
 //
-// Shape: hero, a strip of numbers, one grid of projects. No layer conceit —
-// the projects are the page, and they mirror arihantdeva.com's project list,
-// same names, same codes, same statuses, so the two can never disagree.
+// Shape: hero, then a strip of numbers. The projects are not drawn here — they
+// are arihantdeva.com's own schematics, executed from the site's Projects.jsx by
+// scripts/render-schematics.mjs, so the two pages cannot disagree about what a
+// project is or what it looks like.
 //
 // GitHub renders these as <img>: no JavaScript, no hover, no scroll. The only
 // motion available is ambient CSS that loops, so every image is built around a
