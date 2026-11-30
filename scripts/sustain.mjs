@@ -52,17 +52,46 @@ const chrome = spawn(
   { stdio: ["ignore", "pipe", "pipe"] }
 );
 
+// Chrome's own output is the only evidence for why it never bound a port, so it
+// is kept and reported instead of discarded. A bare "did not expose a debugger"
+// is unactionable: the usual causes are a missing shared library, a sandbox
+// refusal, or a binary that is a wrapper script rather than the browser.
+let chromeLog = "";
+chrome.stdout.on("data", (b) => {
+  chromeLog += b.toString();
+});
+chrome.stderr.on("data", (b) => {
+  chromeLog += b.toString();
+});
+let chromeExit = null;
+chrome.on("exit", (code, sig) => {
+  chromeExit = { code, sig };
+});
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function chromeTail() {
+  return chromeLog.split("\n").filter(Boolean).slice(-12).join("\n");
+}
 
 async function wsUrl() {
   for (let i = 0; i < 120; i++) {
+    if (chromeExit) {
+      throw new Error(
+        `chrome exited early (code ${chromeExit.code}, signal ${chromeExit.sig})\n` +
+          `binary: ${CHROME}\n${chromeTail()}`
+      );
+    }
     try {
       const j = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
       if (j.webSocketDebuggerUrl) return j.webSocketDebuggerUrl;
     } catch {}
     await sleep(100);
   }
-  throw new Error("chrome did not expose a debugger");
+  throw new Error(
+    `chrome did not expose a debugger on port ${port} after 12s\n` +
+      `binary: ${CHROME}\n${chromeTail()}`
+  );
 }
 
 async function main() {
