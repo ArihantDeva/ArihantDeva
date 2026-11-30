@@ -126,21 +126,24 @@ Working on agent runtimes, retrieval that has to be trusted, or hardware that ha
 
 ## How this page is made
 
-Every image here is an SVG drawn by [`scripts/render.mjs`](./scripts/render.mjs) and committed as a file: no GIFs, no JavaScript, no image service, nothing fetched from a third party when you load it. Motion is ambient CSS that loops: a packet descends the stack one layer at a time, the loop diagram lights each stage as the highlight passes, the terminal retypes itself and starts over. With reduced motion turned on every image rests on its finished frame instead.
+Every image here is an SVG drawn by [`scripts/render.mjs`](./scripts/render.mjs) and committed as a file: no GIFs, no JavaScript, no image service, nothing fetched from a third party when you load it.
 
-The Geist faces are subset to the exact characters each image draws, which is why the whole page is under a megabyte rather than tens of megabytes of embedded font.
+The palette is [arihantdeva.com](https://arihantdeva.com)'s own: its OKLCH tokens converted to sRGB by [`scripts/oklch.py`](./scripts/oklch.py), so the greys are warm rather than neutral and the accent is the same amber the site uses. The type is the site's two families as well: Instrument Serif for voice, JetBrains Mono for machinery.
+
+Motion is ambient CSS that loops: a packet descends the stack one layer at a time, the loop diagram lights each stage as the highlight passes, the terminal retypes itself and starts over. With reduced motion turned on every image rests on its finished frame instead of disappearing.
+
+The fonts are subset to the exact characters each image draws, which is why the whole page is under a megabyte rather than tens of megabytes of embedded type.
 
 Numbers come from a public snapshot: [`scripts/stats.mjs`](./scripts/stats.mjs) reads the GitHub and npm APIs into [`data/stats.json`](./data/stats.json), and a scheduled workflow re-renders the images and this README from [`README.tmpl.md`](./README.tmpl.md) and commits the result.
 
-Three gates run before anything commits, because "it looks fine" is not evidence:
+Four gates run before anything commits, because "it looks fine" is not evidence:
 
 | Gate | What it proves |
 | --- | --- |
-| [`verify-svg.py`](./scripts/verify-svg.py) | measures real font metrics so no text clips, spills past a card, renders as tofu, or silently falls back to a face that was never embedded |
+| [`verify-svg.py`](./scripts/verify-svg.py) | measures real font metrics to catch text that clips, spills past its panel, renders as tofu, or is crossed by another text run or a filled shape painted over it |
 | [`verify-readme.py`](./scripts/verify-readme.py) | resolves every anchor with GitHub's actual slug algorithm, which preserves runs of hyphens (`## L0 · Surface` → `#l0--surface`) |
 | [`sustain.mjs`](./scripts/sustain.mjs) | keeps an image open and samples it across a full cycle, so a one-shot entrance that finishes before you look fails the gate |
-
-That last one exists because a screenshot pair cannot tell a loop from an animation that already ended.
+| [`typing-check.mjs`](./scripts/typing-check.mjs) | reads clip widths over time, so a terminal that snaps each line in at full width instead of typing it fails |
 
 <p align="center">
   <sub>arihantdeva.com · built in public · <a href="#l0--surface">top</a></sub>

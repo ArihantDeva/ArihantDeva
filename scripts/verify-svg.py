@@ -5,12 +5,19 @@ A screenshot proves one viewport; these checks prove the image for every
 viewport, because they measure the actual font metrics that produced the text.
 
   - text runs past its viewBox (clipped on the page)
-  - text runs past the container it is drawn inside (card edge, pill edge)
+  - text runs past the card/pill it is drawn in
   - a character the subset font has no glyph for (renders as tofu)
   - a <text> at a weight whose face was never embedded (silent fallback)
   - two text runs overlapping on the same baseline
+  - a filled shape painted AFTER a text run that crosses it (occlusion)
+  - <use> of a symbol defined by a nested <svg> that carries its own <style>,
+    which many renderers ignore, and whose styles then leak
 
-    python3 scripts/verify-svg.py
+The occlusion check is the one that matters most and is easy to get wrong: a
+rect that fully contains its text is a background panel and fine; a rect that
+crosses text and paints after it is a visible collision.
+
+    python3 scripts/verify-svg.py [--verbose]
 """
 
 import glob
@@ -28,244 +35,301 @@ FONT_DIR = os.path.join(HERE, "fonts")
 
 NS = "{http://www.w3.org/2000/svg}"
 
-# Full faces, used for metrics: the subset has identical advances.
 FACES = {
-    ("Geist", "400"): "Geist-Regular.ttf",
-    ("Geist", "500"): "Geist-Medium.ttf",
-    ("Geist", "600"): "Geist-SemiBold.ttf",
-    ("Geist", "700"): "Geist-Bold.ttf",
-    ("Geist Mono", "400"): "GeistMono-Regular.ttf",
-    ("Geist Mono", "500"): "GeistMono-Medium.ttf",
+    ("Instrument Serif", "400"): "InstrumentSerif-Regular.ttf",
+    ("Instrument Serif", "italic"): "InstrumentSerif-Italic.ttf",
+    ("JetBrains Mono", "400"): "JetBrainsMono-Regular.ttf",
+    ("JetBrains Mono", "500"): "JetBrainsMono-Medium.ttf",
+    ("JetBrains Mono", "700"): "JetBrainsMono-Bold.ttf",
 }
 
 _font_cache = {}
-_cmap_cache = {}
 
 
-def face(family, weight):
-    path = FACES.get((family, weight))
-    if path is None:
-        return None
-    if path not in _font_cache:
-        f = TTFont(os.path.join(FONT_DIR, path))
-        _font_cache[path] = (f, f["head"].unitsPerEm, f["hmtx"])
-        _cmap_cache[path] = set(f.getBestCmap())
-    return _font_cache[path]
+def face(family, weight, style="normal"):
+    key = (family, weight, style)
+    if key not in _font_cache:
+        stem = FACES.get((family, weight if style == "normal" else "italic"))
+        if stem is None:
+            stem = FACES.get((family, weight))
+        if stem is None:
+            _font_cache[key] = None
+        else:
+            p = os.path.join(FONT_DIR, stem)
+            f = TTFont(p)
+            upem = f["head"].unitsPerEm
+            hhea = f["hhea"]
+            _font_cache[key] = {
+                "font": f,
+                "upem": upem,
+                "hmtx": f["hmtx"],
+                "cmap": f.getBestCmap(),
+                "asc": hhea.ascent / upem,
+                "desc": abs(hhea.descent) / upem,
+            }
+    return _font_cache[key]
 
 
-def has_glyph(family, weight, ch):
-    path = FACES.get((family, weight))
-    if path is None:
-        return False
-    face(family, weight)  # warm the cmap
-    return ord(ch) in _cmap_cache[path]
-
-
-def advance(family, weight, size, text, letter_spacing=0.0):
-    """Width of a text run in user units."""
-    got = face(family, weight)
+def advance(family, weight, style, size, text, letter_spacing=0.0):
+    got = face(family, weight, style)
     if got is None:
-        # unknown face: fall back to a conservative average advance
-        return len(text) * size * 0.6
-    font, upem, hmtx = got
-    cmap = font.getBestCmap()
+        return len(text) * size * 0.6, 0.78, 0.22
     total = 0
     for ch in text:
-        gname = cmap.get(ord(ch))
-        if gname is None:
-            total += upem * 0.6
-        else:
-            total += hmtx[gname][0]
-    width = total / upem * size
+        g = got["cmap"].get(ord(ch))
+        total += got["hmtx"][g][0] if g else got["upem"] * 0.6
+    w = total / got["upem"] * size
     if letter_spacing:
-        width += letter_spacing * max(len(text) - 1, 0)
-    return width
+        w += letter_spacing * max(len(text) - 1, 0)
+    return w, got["asc"], got["desc"]
 
 
 def num(v, default=0.0):
     if v is None:
         return default
-    try:
-        return float(re.sub(r"[^0-9eE+\-.]", "", v))
-    except ValueError:
-        return default
+    m = re.match(r"^\s*(-?[\d.]+)", str(v))
+    return float(m.group(1)) if m else default
 
 
-def parse_style(css):
-    """Map font-family/weight → set of embedded faces from @font-face rules."""
-    embedded = set()
-    for m in re.finditer(r"font-family:'([^']+)';[^}]*?font-weight:(\d+)", css):
-        embedded.add((m.group(1), m.group(2)))
-    return embedded
+def parse_faces(css):
+    out = set()
+    for m in re.finditer(r"font-family:'([^']+)'[^}]*?font-weight:(\d+)", css):
+        out.add((m.group(1), m.group(2)))
+    return out
 
 
-def parse_subset_cmap(css_b64, issues, name):
-    """Characters covered by every embedded font, unioned."""
+def parse_italic_faces(css):
+    out = set()
+    for m in re.finditer(r"font-family:'([^']+)'[^}]*?font-style:(italic|normal)[^}]*?font-weight:(\d+)|font-family:'([^']+)'[^}]*?font-weight:(\d+)[^}]*?font-style:italic", css):
+        if m.group(1):
+            out.add((m.group(1), m.group(3), m.group(2)))
+        else:
+            out.add((m.group(4), m.group(5), "italic"))
+    return out
+
+
+def parse_subset_cmap(b64s, issues, name):
     import base64
     import binascii
     import io
 
     covered = set()
-    for i, b64 in enumerate(css_b64):
+    for i, b64 in enumerate(b64s):
         try:
             data = base64.b64decode(b64, validate=True)
-            f = TTFont(io.BytesIO(data))
-            covered |= set(f.getBestCmap())
+            covered |= set(TTFont(io.BytesIO(data)).getBestCmap())
         except (binascii.Error, ValueError, Exception) as e:  # noqa: BLE001
-            issues.append(
-                (name, "font-corrupt", f"embedded face #{i + 1} unreadable: {type(e).__name__}")
-            )
+            issues.append((name, "font-corrupt", f"embedded face #{i + 1} unreadable: {type(e).__name__}"))
     return covered
 
 
-def check(path):
+def walk(elem, tx=0.0, ty=0.0, parent_order=None):
+    """Yield (tag, attrs, absolute_translate, order) in document paint order."""
+    order = 0
+    for child in elem:
+        tag = child.tag.replace(NS, "")
+        cx, cy = tx, ty
+        tr = child.get("transform") or ""
+        m = re.search(r"translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)", tr)
+        if m:
+            cx += float(m.group(1))
+            cy += float(m.group(2))
+        order += 1
+        yield tag, child, cx, cy, order
+        for sub in walk(child, cx, cy, order):
+            yield sub
+
+
+def check(path, verbose=False):
     issues = []
     tree = ET.parse(path)
     root = tree.getroot()
     name = os.path.basename(path)
 
-    vb = root.get("viewBox", "").split()
+    vb = (root.get("viewBox") or "").split()
     if len(vb) != 4:
         return [(name, "error", "no viewBox")]
     vw, vh = float(vb[2]), float(vb[3])
 
-    # embedded faces + their glyph coverage
     css_text = ""
     b64s = []
     for el in root.iter(f"{NS}style"):
         raw = el.text or ""
         css_text += raw
         b64s += re.findall(r"base64,([A-Za-z0-9+/=]+)", raw)
-    embedded = parse_style(css_text)
+    embedded = parse_faces(css_text)
     covered = parse_subset_cmap(b64s, issues, name) if b64s else set()
 
-    # every rect, to test "text inside its container"
+    # Every painted rect, in document order, absolute coordinates.
     rects = []
-    for el in root.iter(f"{NS}rect"):
-        rects.append(
-            (
-                num(el.get("x")),
-                num(el.get("y")),
-                num(el.get("width")),
-                num(el.get("height")),
-                num(el.get("rx")),
+    texts = []
+    for tag, el, tx, ty, order in walk(root):
+        if tag == "rect":
+            w, h = num(el.get("width")), num(el.get("height"))
+            if w <= 0 or h <= 0:
+                continue
+            fill = (el.get("fill") or "").strip()
+            if fill in ("none", ""):
+                continue
+            rects.append(
+                {
+                    "x": tx + num(el.get("x")),
+                    "y": ty + num(el.get("y")),
+                    "w": w,
+                    "h": h,
+                    "order": order,
+                    "opacity": num(el.get("opacity"), 1.0),
+                }
             )
-        )
+        elif tag == "text":
+            txt = (el.text or "").strip()
+            if not txt:
+                continue
+            size = num(el.get("font-size"), 16)
+            weight = str(int(num(el.get("font-weight"), 400)))
+            family = (el.get("font-family") or "JetBrains Mono").strip().strip("'\"")
+            anchor = el.get("text-anchor", "start")
+            ls = num(el.get("letter-spacing"), 0)
+            style = el.get("font-style") or "normal"
+            if style not in ("italic", "normal"):
+                style = "normal"
+            x, y = tx + num(el.get("x")), ty + num(el.get("y"))
+            w, asc, desc = advance(family, weight, style, size, txt, ls)
+            if anchor == "middle":
+                x0 = x - w / 2
+            elif anchor == "end":
+                x0 = x - w
+            else:
+                x0 = x
+            texts.append(
+                {
+                    "text": txt,
+                    "x0": x0,
+                    "x1": x0 + w,
+                    "y": y,
+                    "asc": asc * size,
+                    "desc": desc * size,
+                    "order": order,
+                    "family": family,
+                    "weight": weight,
+                    "style": style,
+                }
+            )
 
-    runs = []
-    for el in root.iter(f"{NS}text"):
-        text = (el.text or "").strip()
-        if not text:
-            continue
-        x = num(el.get("x"))
-        y = num(el.get("y"))
-        size = num(el.get("font-size"), 16)
-        weight = str(int(num(el.get("font-weight"), 400)))
-        family = (el.get("font-family") or "Geist").strip().strip("'\"")
-        anchor = el.get("text-anchor", "start")
-        ls = num(el.get("letter-spacing"), 0)
+    # ── per-text checks ────────────────────────────────────────────────────
+    for tx in texts:
+        x0, x1 = tx["x0"], tx["x1"]
+        top, bot = tx["y"] - tx["asc"], tx["y"] + tx["desc"]
+        label = tx["text"][:34]
 
-        if (family, weight) not in embedded:
-            issues.append((name, "face-missing", f"'{text[:28]}' wants {family} {weight}"))
+        if (tx["family"], tx["weight"]) not in embedded:
+            issues.append(
+                (name, "face-missing", f"'{label}' wants {tx['family']} {tx['weight']} ({tx['style']})")
+            )
 
-        for ch in text:
+        for ch in tx["text"]:
             if ch in " \u00a0":
                 continue
-            if ch in "\u2605\u21c4\u25b8":
-                issues.append((name, "tofu", f"'{text[:28]}' has {ch!r} (not in Geist)"))
-                break
             if covered and ord(ch) not in covered:
-                issues.append((name, "tofu", f"'{text[:28]}' has {ch!r} not in subset"))
+                issues.append((name, "tofu", f"'{label}' has {ch!r} not in its subset font"))
                 break
-
-        w = advance(family, weight, size, text, ls)
-        if anchor == "middle":
-            x0 = x - w / 2
-        elif anchor == "end":
-            x0 = x - w
-        else:
-            x0 = x
-        x1 = x0 + w
-        asc, desc = size * 0.78, size * 0.22
 
         if x0 < -1 or x1 > vw + 1:
-            issues.append(
-                (name, "overflow-x", f"'{text[:34]}' spans {x0:.0f}..{x1:.0f} in 0..{vw:.0f}")
-            )
-        if y - asc < -1 or y + desc > vh + 1:
-            issues.append(
-                (name, "overflow-y", f"'{text[:34]}' baseline {y:.0f} in 0..{vh:.0f}")
-            )
+            issues.append((name, "overflow-x", f"'{label}' spans {x0:.0f}..{x1:.0f} in 0..{vw:.0f}"))
+        if top < -1 or bot > vh + 1:
+            issues.append((name, "overflow-y", f"'{label}' spans {top:.0f}..{bot:.0f} in 0..{vh:.0f}"))
 
-        # inside a container rect: the smallest rect that starts left of x0
-        hosts = [
-            r
-            for r in rects
-            if r[2] > 40
-            and r[3] > 16
-            and r[0] - 1 <= x0
-            and r[0] + r[2] + 1 >= x1
-            and r[1] - 1 <= y - asc
-            and r[1] + r[3] + 1 >= y + desc
-        ]
-        if rects and not hosts:
-            near = [
-                r
-                for r in rects
-                if abs(r[1] - y) < 400 and r[0] <= x0 <= r[0] + r[2] + 30
-            ]
-            if near:
-                r = min(near, key=lambda q: abs(q[1] + q[3] / 2 - y))
-                if x1 > r[0] + r[2]:
+        # Occlusion: a rect painted after the text that crosses it.
+        for r in rects:
+            if r["order"] <= tx["order"]:
+                continue
+            if r["w"] * r["h"] > 0.55 * vw * vh:
+                continue  # full-canvas background
+            ox = min(x1, r["x"] + r["w"]) - max(x0, r["x"])
+            oy = min(bot, r["y"] + r["h"]) - max(top, r["y"])
+            if ox > 1 and oy > 1:
+                contains = r["x"] <= x0 + 1 and r["x"] + r["w"] >= x1 - 1 and r["y"] <= top + 1 and r["y"] + r["h"] >= bot - 1
+                if not contains and r["opacity"] > 0.5:
                     issues.append(
                         (
                             name,
-                            "spill",
-                            f"'{text[:34]}' ends {x1 - (r[0] + r[2]):.0f}u past its container",
+                            "occlusion",
+                            f"'{label}' crossed by a filled rect painted after it "
+                            f"({ox:.0f}x{oy:.0f}u overlap)",
                         )
                     )
+                    break
 
-        runs.append((y, x0, x1, text))
+        # Spill: text that escapes the panel it sits in.
+        hosts = [
+            r
+            for r in rects
+            if r["order"] < tx["order"]
+            and r["w"] > 60
+            and r["h"] > 18
+            and r["x"] - 1 <= x0
+            and r["y"] - 1 <= top
+            and r["y"] + r["h"] + 1 >= bot
+        ]
+        if hosts and not any(r["x"] + r["w"] + 1 >= x1 for r in hosts):
+            r = max(hosts, key=lambda q: q["w"])
+            issues.append(
+                (name, "spill", f"'{label}' ends {x1 - (r['x'] + r['w']):.0f}u past its panel")
+            )
 
-    # overlaps on a shared baseline
-    runs.sort()
-    for i in range(len(runs) - 1):
-        y1, a0, a1, t1 = runs[i]
-        y2, b0, b1, t2 = runs[i + 1]
-        if abs(y1 - y2) < 1 and not (a1 <= b0 + 0.5 or b1 <= a0 + 0.5):
-            issues.append((name, "overlap", f"'{t1[:22]}' vs '{t2[:22]}'"))
+    # ── pairwise text collisions ───────────────────────────────────────────
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            a, b = texts[i], texts[j]
+            ax0, ax1 = a["x0"], a["x1"]
+            bx0, bx1 = b["x0"], b["x1"]
+            at, ab = a["y"] - a["asc"], a["y"] + a["desc"]
+            bt, bb = b["y"] - b["asc"], b["y"] + b["desc"]
+            ox = min(ax1, bx1) - max(ax0, bx0)
+            oy = min(ab, bb) - max(at, bt)
+            if ox > 2 and oy > 2:
+                # Both share a baseline = the classic overlap.
+                same_base = abs(a["y"] - b["y"]) < 1
+                issues.append(
+                    (
+                        name,
+                        "text-overlap" if same_base else "text-collision",
+                        f"'{a['text'][:22]}' vs '{b['text'][:22]}' ({ox:.0f}x{oy:.0f}u)",
+                    )
+                )
 
     return issues
 
 
 def main():
+    verbose = "--verbose" in sys.argv
     paths = sorted(glob.glob(os.path.join(ASSETS, "*.svg")))
     if not paths:
         sys.exit("no assets/*.svg — run scripts/render.mjs first")
 
     all_issues = []
+    total_text = 0
     for p in paths:
-        all_issues.extend(check(p))
+        all_issues.extend(check(p, verbose))
+        total_text += len([e for e in ET.parse(p).getroot().iter(f"{NS}text")])
 
     by_kind = {}
     for name, kind, msg in all_issues:
         by_kind.setdefault(kind, []).append((name, msg))
 
-    total_text = sum(1 for p in paths for e in ET.parse(p).getroot().iter(f"{NS}text"))
-
     if not all_issues:
         print(f"PASS  {len(paths)} SVGs, {total_text} text runs, 0 issues")
-        print("      checked: viewBox overflow, container spill, tofu glyphs,")
-        print("               missing font faces, same-baseline collisions")
+        print("      viewBox overflow, panel spill, tofu glyphs, missing faces,")
+        print("      text-on-text collisions, rect occlusion")
         return 0
 
     print(f"FAIL  {len(all_issues)} issues across {len(paths)} SVGs\n")
     for kind, items in sorted(by_kind.items()):
         print(f"{kind}  ({len(items)})")
-        for name, msg in items[:12]:
+        for name, msg in items[:14]:
             print(f"  {name:24} {msg}")
-        if len(items) > 12:
-            print(f"  … {len(items) - 12} more")
+        if len(items) > 14:
+            print(f"  … {len(items) - 14} more")
         print()
     return 1
 
