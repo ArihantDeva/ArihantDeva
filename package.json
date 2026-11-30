@@ -1,0 +1,17 @@
+{
+  "name": "arihantdeva-profile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub profile README: every image drawn as SVG by scripts/render.mjs",
+  "scripts": {
+    "build": "node scripts/stats.mjs && node scripts/render.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
+    "render": "node scripts/render.mjs",
+    "stats": "node scripts/stats.mjs",
+    "verify": "python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
+    "fonts": "node scripts/render.mjs --no-readme"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

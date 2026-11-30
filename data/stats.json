@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-11-30",
+  "user": {
+    "login": "ArihantDeva",
+    "name": "Deva",
+    "bio": null,
+    "blog": "arihantdeva.com",
+    "location": null,
+    "followers": 6,
+    "publicRepos": 17,
+    "createdAt": "2024-08-02T18:52:15Z"
+  },
+  "repos": {
+    "heimdall": {
+      "name": "heimdall",
+      "stars": 143,
+      "forks": 9,
+      "language": "JavaScript",
+      "description": "A lightweight CPU only memory approach with ranked retrieval. Simple, yet effective.",
+      "topics": [
+        "ai-agents",
+        "claude-code",
+        "cli",
+        "code-intelligence",
+        "developer-tools",
+        "embeddings",
+        "knowledge-base",
+        "llm-tools",
+        "mcp",
+        "memory",
+        "rag",
+        "semantic-search"
+      ],
+      "url": "https://github.com/ArihantDeva/heimdall",
+      "pushedAt": "2026-11-02T04:32:55Z"
+    },
+    "janus": {
+      "name": "janus",
+      "stars": 0,
+      "forks": 0,
+      "language": "Python",
+      "description": "Calibrated, non-autoregressive tool-call failure prediction via single-token masking. 175 tests, honest negative results on R-Judge and Agent-SafetyBench.",
+      "topics": [],
+      "url": "https://github.com/ArihantDeva/janus",
+      "pushedAt": "2026-11-05T02:02:33Z"
+    },
+    "Aegis": {
+      "name": "Aegis",
+      "stars": 1,
+      "forks": 0,
+      "language": "Shell",
+      "description": "Hardened, off-screen computer-use sandbox: ephemeral capability-dropped Docker browser automation with default-deny egress, plus an isolated Tart VM for native macOS apps.",
+      "topics": [
+        "agent",
+        "ai-agents",
+        "ai-safety",
+        "anti-bot",
+        "automation",
+        "browser-automation",
+        "computer-use",
+        "containers",
+        "devsecops",
+        "docker",
+        "isolation",
+        "llm-agents",
+        "playwright",
+        "sandbox",
+        "scraping",
+        "security",
+        "stealth-browser",
+        "web-scraping"
+      ],
+      "url": "https://github.com/ArihantDeva/Aegis",
+      "pushedAt": "2026-06-04T18:55:31Z"
+    },
+    "agent-partner": {
+      "name": "agent-partner",
+      "stars": 0,
+      "forks": 0,
+      "language": "Python",
+      "description": "Partner — the collaborative agent that never forgets you. Persistent, auditable memory with honest [STRONG]/[WEAK] verdicts. Gemini 3.5 Flash · GenAI SDK · Cloud Run.",
+      "topics": [],
+      "url": "https://github.com/ArihantDeva/agent-partner",
+      "pushedAt": "2026-08-25T07:50:36Z"
+    },
+    "hunt": {
+      "name": "hunt",
+      "stars": 0,
+      "forks": 0,
+      "language": "Python",
+      "description": "Open job-board explorer — 36,550 discovered company career boards (Workday, Greenhouse, Lever, Ashby, iCIMS) with a self-hosted FastAPI dashboard. MIT.",
+      "topics": [],
+      "url": "https://github.com/ArihantDeva/hunt",
+      "pushedAt": "2026-08-25T13:07:04Z"
+    }
+  },
+  "totals": {
+    "stars": 144,
+    "npmDownloads": 1133,
+    "npmOk": true,
+    "ownRepos": 8,
+    "forkRepos": 9,
+    "featuredCount": 5
+  }
+}

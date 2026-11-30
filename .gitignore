@@ -1,0 +1,6 @@
+# Font subsets are content-addressed build artifacts; render.mjs regenerates
+# them from scripts/fonts/*.ttf on demand. Committing them would add ~440 KB of
+# binary and churn on every copy edit.
+scripts/fonts/.cache/
+node_modules/
+.DS_Store
