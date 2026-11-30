@@ -33,11 +33,30 @@ def subset_one(src, out, codepoints):
         return None, missing
 
     opts = subset.Options()
-    opts.layout_features = ["*"]
-    opts.name_IDs = ["*"]
-    opts.name_legacy = True
-    opts.notdef_outline = True
-    opts.drop_tables += ["DSIG", "meta"]
+    # SVG text does no shaping: no ligatures, no kerning pairs, no contextual
+    # alternates. Keeping every OpenType feature for 60 glyphs produced a 37 KB
+    # file where 8 KB is plenty, and these are embedded once per image.
+    opts.layout_features = ["kern"]
+    opts.kern_lookup_subset = True
+    opts.name_IDs = [1, 2, 4, 6]
+    opts.name_legacy = False
+    opts.notdef_outline = False
+    opts.drop_tables += [
+        "DSIG",
+        "meta",
+        "GSUB",
+        "GPOS",
+        "GDEF",
+        "BASE",
+        "JSTF",
+        "MATH",
+        "DSIG",
+        "hdmx",
+        "VDMX",
+        "LTSH",
+        "gasp",
+        "PCLT",
+    ]
 
     subsetter = subset.Subsetter(options=opts)
     subsetter.populate(unicodes=available)

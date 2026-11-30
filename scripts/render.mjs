@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { heroBody } from "./hero.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(ROOT, "assets");
@@ -185,61 +186,12 @@ const rule = (x, y, w, { color = C.line, h = 1, opacity = 1 } = {}) =>
 
 /* ── hero ───────────────────────────────────────────────────────────────── */
 
+// Restored from the version you preferred; see scripts/hero.mjs.
 function hero() {
-  const W = 1200;
-  const H = 232;
-  const body = `
-<rect width="${W}" height="${H}" fill="${C.bg}"/>
-<g class="grid"><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#p-grid)"/></g>
-<g class="glowA"><ellipse cx="1010" cy="20" rx="300" ry="170" fill="url(#g-cool)"/></g>
-<g class="glowB"><ellipse cx="100" cy="230" rx="330" ry="170" fill="url(#g-warm)"/></g>
-
-<g class="e1">
-  ${t(64, 54, "ARIHANT DEVA", { family: MONO, size: 11, weight: 500, fill: C.amber, ls: 2.6 })}
-  ${t(1136, 54, "SHORT HILLS, NEW JERSEY", { family: MONO, size: 11, fill: C.muted, anchor: "end" })}
-</g>
-
-<g class="e2">
-  ${t(62, 122, "Things I build.", { family: SERIF, size: 54, fill: C.fg })}
-</g>
-
-<g class="e3">
-  ${t(62, 160, "Research systems, trading systems, and wearable hardware. Currently a band that reads", {
-    family: SERIF,
-    size: 20,
-    fill: C.fg2,
-  })}
-  ${t(62, 185, "the words you form silently. Everything below is open, or was, or is still running.", {
-    family: SERIF,
-    size: 20,
-    fill: C.fg2,
-  })}
-</g>
-
-<g class="e4">
-  ${rule(62, 210, 660, { color: C.line, h: 1 })}
-  ${rule(62, 210, 84, { color: C.amber, h: 1 })}
-  <rect x="62" y="209.2" width="660" height="1.6" fill="url(#g-fade)" class="scanBar"/>
-</g>
-`;
-  return frame(W, H, body, {
-    title:
-      "Arihant Deva builds research systems, trading systems, and wearable hardware. Lumina, Leviathan, Janus, Heimdall and more.",
-    extraCSS: `
-.grid{animation:gridShift 30s ${EASE.lin} infinite}
-.glowA{transform-box:fill-box;transform-origin:center;animation:driftGlow 22s ${EASE.inOut} infinite}
-.glowB{transform-box:fill-box;transform-origin:center;animation:driftGlow 27s ${EASE.inOut} infinite reverse}
-.scanBar{transform-box:fill-box;transform-origin:left center;animation:scanBar 6s ${EASE.inOut} infinite}
-@keyframes scanBar{0%{transform:translateX(0) scaleX(.2);opacity:.9}50%{transform:translateX(470px) scaleX(.55);opacity:.4}100%{transform:translateX(0) scaleX(.2);opacity:.9}}
-.e1{animation:fade 1s ${EASE.out} both}
-.e2{animation:rise 1s ${EASE.out} both;animation-delay:.08s}
-.e3{animation:rise 1s ${EASE.out} both;animation-delay:.2s}
-.e4{animation:fade 1s ${EASE.out} both;animation-delay:.36s}
-`,
-  });
+  const h = heroBody({ t, rule });
+  return frame(h.W, h.H, h.body, { title: h.title, extraCSS: h.css });
 }
 
-/* ── numbers ────────────────────────────────────────────────────────────── */
 
 function numbers(s) {
   const W = 1200;
@@ -280,81 +232,12 @@ ${t(pad + i * (cw + gap), 82, c.l, { family: MONO, size: 10.5, fill: C.fg2 })}
   });
 }
 
-/* ── project grid ───────────────────────────────────────────────────────── */
-
-// One image, every project. Mirrors arihantdeva.com's list exactly: same
-// names, codes and statuses, so the two pages cannot drift apart.
-function projects() {
-  const projects = [
-    ["LUM-001", "Lumina", "Wearable intent interface: reads words you form silently", "In development", C.amber],
-    ["JNS-013", "Janus", "Non-autoregressive guard for agent tool calls", "Open source", C.blueprintLine],
-    ["HMD-011", "Heimdall", "Agent memory that beats grep, with trust verdicts", "Open source", C.blueprintLine],
-    ["AGS-010", "Aegis", "Hardened off-screen computer-use sandbox", "Open source", C.rust],
-    ["TSN-012", "TrueSniper", "Rust WebReg sniper that enrolls, at 6:00 sharp", "Open source", C.rust],
-    ["HNT-005", "Hunt", "Job-board explorer over 36,550 company boards", "Open source", C.rust],
-    ["ART-008", "Artemis", "Autonomous application engine, tailors and files", "Running", C.phosphor],
-    ["JRV-002", "Jarvis", "Local voice agent, entirely on-device", "Running", C.phosphor],
-    ["CONT-005", "Content Engines", "Content automation monorepo across five platforms", "Running", C.phosphor],
-    ["NXP-007", "Nexus Pathfinder", "Deterministic RAG console for logistics routing", "Beta", C.fg2],
-    ["INQ-004", "Inquire", "Tenant management platform", "Beta", C.fg2],
-    ["LVT-001", "Leviathan", "Autonomous equity research: ticker in, deck out", "Sunset", C.muted],
-  ];
-
-  const cols = 2;
-  const PAD = 44;
-  const cw = (1200 - PAD * 2 - 28) / cols;
-  const ch = 62;
-  const gapY = 6;
-  const top = 44;
-
-  const rows = projects
-    .map(([code, name, line, status, accent], i) => {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const x = PAD + col * (cw + 28);
-      const y = top + row * (ch + gapY);
-      return `<g class="p${i}">
-${rule(x, y, cw, { color: C.line, h: 1, opacity: 0.7 })}
-<rect x="${x}" y="${y + 1}" width="2.5" height="${ch - 10}" fill="${accent}" opacity="0.75" class="bar${i}"/>
-${t(x + 16, y + 24, name, { family: MONO, size: 15, weight: 700, fill: C.fg, ls: -0.3 })}
-${t(x + cw - 12, y + 24, code, { family: MONO, size: 9.5, fill: C.dim, anchor: "end" })}
-${t(x + 16, y + 43, line, { family: SERIF, size: 13.5, fill: C.fg2 })}
-${t(x + cw - 12, y + 43, status, { family: MONO, size: 9.5, fill: accent, anchor: "end", opacity: 0.9 })}
-</g>`;
-    })
-    .join("\n");
-
-  const H = top + 6 * (ch + gapY) + 14;
-
-  return frame(
-    1200,
-    H,
-    `
-<rect width="1200" height="${H}" fill="${C.bg}"/>
-${t(44, 28, "TWELVE PROJECTS, MOSTLY OPEN SOURCE", { family: MONO, size: 10, fill: C.muted, ls: 1.6 })}
-${rows}
-`,
-    {
-      title:
-        "Twelve projects: Lumina, Janus, Heimdall, Aegis, TrueSniper, Hunt, Artemis, Jarvis, Content Engines, Nexus Pathfinder, Inquire, Leviathan.",
-      extraCSS: projects
-        .map(
-          (_, i) => `
-.p${i}{animation:rise .6s ${EASE.out} both;animation-delay:${(0.04 + i * 0.045).toFixed(3)}s}
-.bar${i}{animation:hairline 4.5s ${EASE.inOut} infinite;animation-delay:${(i * 0.23).toFixed(2)}s}`
-        )
-        .join("\n"),
-    }
-  );
-}
-
 /* ── manifest ───────────────────────────────────────────────────────────── */
 
 function assets(s) {
   return [
     ["hero.svg", () => hero()],
     ["numbers.svg", () => numbers(s)],
-    ["projects.svg", () => projects()],
   ];
 }
 

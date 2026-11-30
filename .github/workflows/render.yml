@@ -56,6 +56,23 @@ jobs:
       - name: Render images and README
         run: node scripts/render.mjs
 
+      # The project plates are arihantdeva.com's own geometry, executed from the
+      # site's Projects.jsx. Bun transpiles the JSX, so this needs no bundler and
+      # no dependencies -- but it does need the synced sources, which are
+      # committed. Re-syncing (which fetches the site) is a deliberate local step:
+      # a scheduled job must not silently redraw the page because the site
+      # happened to be mid-deploy.
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Render project schematics
+        run: |
+          if [ ! -f scripts/site/schematic-extract.js ]; then
+            echo "::error::scripts/site/schematic-extract.js missing; run node scripts/sync-schematics.mjs locally and commit it"
+            exit 1
+          fi
+          bun scripts/render-schematics.mjs
+
       # A render that produces clipped text, tofu, or a dead nav link must never
       # reach the profile page.
       - name: Verify SVGs
