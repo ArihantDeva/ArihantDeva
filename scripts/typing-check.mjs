@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { connectWS } from "./ws.mjs";
 
 const CHROME =
   process.env.CHROME_BIN ||
@@ -50,7 +51,7 @@ async function main() {
     try {
       const j = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
       if (j.webSocketDebuggerUrl) {
-        ws = new WebSocket(j.webSocketDebuggerUrl);
+        ws = await connectWS(j.webSocketDebuggerUrl);
         break;
       }
     } catch {}

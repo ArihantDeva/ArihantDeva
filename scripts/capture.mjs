@@ -14,6 +14,7 @@ import { writeFileSync, existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { connectWS } from "./ws.mjs";
 
 const CHROME =
   process.env.CHROME_BIN ||
@@ -90,7 +91,7 @@ class CDP {
 }
 
 async function connect(url) {
-  const ws = new WebSocket(url);
+  const ws = await connectWS(url);
   await new Promise((res, rej) => {
     ws.addEventListener("open", res, { once: true });
     ws.addEventListener("error", rej, { once: true });

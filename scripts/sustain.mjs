@@ -16,6 +16,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { connectWS } from "./ws.mjs";
 
 const CHROME =
   process.env.CHROME_BIN ||
@@ -65,7 +66,7 @@ async function wsUrl() {
 }
 
 async function main() {
-  const ws = new WebSocket(await wsUrl());
+  const ws = await connectWS(await wsUrl());
   await new Promise((res, rej) => {
     ws.addEventListener("open", res, { once: true });
     ws.addEventListener("error", rej, { once: true });
