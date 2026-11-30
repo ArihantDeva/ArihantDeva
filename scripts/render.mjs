@@ -243,8 +243,8 @@ ${rule(154, 284, 984, { color: C.border })}
 </g>
 
 <g class="r1">
-${t(1138, 62, "NEW JERSEY · REMOTE", { family: MONO, size: 11, ls: 2, fill: C.dim, anchor: "end" })}
-${t(1138, 84, "MIT · PUBLIC", { family: MONO, size: 11, ls: 2, fill: C.dim, anchor: "end" })}
+${t(1138, 62, "SHORT HILLS, NEW JERSEY", { family: MONO, size: 11, ls: 2, fill: C.dim, anchor: "end" })}
+${t(1138, 84, "RUTGERS · MIT · PUBLIC", { family: MONO, size: 11, ls: 2, fill: C.dim, anchor: "end" })}
 </g>
 `;
   return frame(W, H, body, {
