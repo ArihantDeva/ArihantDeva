@@ -3,15 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "GitHub profile README: every image drawn as SVG by scripts/render.mjs and scripts/render-motifs.mjs",
+  "description": "GitHub profile README: every image drawn as SVG by scripts/render.mjs and scripts/render-plates.mjs",
   "scripts": {
-    "build": "node scripts/stats.mjs && node scripts/render.mjs && node scripts/render-motifs.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py && npm run motion",
-    "render": "node scripts/render.mjs && node scripts/render-motifs.mjs",
+    "build": "node scripts/stats.mjs && node scripts/render.mjs && node scripts/render-plates.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py && npm run motion",
+    "render": "node scripts/render.mjs && node scripts/render-plates.mjs",
     "stats": "node scripts/stats.mjs",
     "verify": "python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
     "motion": "for f in assets/*.svg; do node scripts/sustain.mjs \"$PWD/$f\" 8 800; done"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "d3-chord": "^3.0.2",
+    "d3-force": "^3.0.1",
+    "d3-hierarchy": "^3.1.3",
+    "d3-interpolate": "^3.0.2",
+    "d3-path": "^3.1.1",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
+    "simplex-noise": "^4.0.3"
   }
 }

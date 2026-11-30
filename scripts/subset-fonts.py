@@ -56,6 +56,12 @@ def subset_one(src, out, codepoints):
         "LTSH",
         "gasp",
         "PCLT",
+        # Hinting programs. An SVG text run is rasterised by the browser's own
+        # shaper at whatever device scale the reader is on, so bytecode hints
+        # never apply, and they are a large share of a 60-glyph subset.
+        "fpgm",
+        "prep",
+        "cvt ",
     ]
 
     subsetter = subset.Subsetter(options=opts)

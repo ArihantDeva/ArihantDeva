@@ -4,34 +4,55 @@
 
 ## Projects
 
-Twelve systems, twelve motions.
+Twelve systems. Each plate is a diagram of what it actually does.
 
-<table>
-<tr>
-<td width="50%"><a href="https://www.luminawearables.com/"><img src="./assets/motif-lumina.svg" width="100%" alt="Lumina, Signal Chain: eight silent channels decoded on the device."></a></td>
-<td width="50%"><a href="https://github.com/ArihantDeva/janus"><img src="./assets/motif-janus.svg" width="100%" alt="Janus, The Gate: a token approaches the guard and cannot pass."></a></td>
-</tr>
-<tr>
-<td><a href="https://github.com/ArihantDeva/heimdall"><img src="./assets/motif-heimdall.svg" width="100%" alt="Heimdall, Index Surfacing: records surface a row at a time."></a></td>
-<td><a href="https://github.com/ArihantDeva/Aegis"><img src="./assets/motif-aegis.svg" width="100%" alt="Aegis, Boundary Hold: the sandbox holds and the arrow out hits the wall."></a></td>
-</tr>
-<tr>
-<td><a href="https://github.com/ArihantDeva/TrueSniper"><img src="./assets/motif-truesniper.svg" width="100%" alt="TrueSniper, Seat Lock: seats open, the sweep crosses them, one locks."></a></td>
-<td><a href="https://github.com/ArihantDeva/hunt"><img src="./assets/motif-hunt.svg" width="100%" alt="Hunt, Board Field: thousands of company boards consolidating into one index."></a></td>
-</tr>
-<tr>
-<td><img src="./assets/motif-artemis.svg" width="100%" alt="Artemis, Five Systems: five applicant systems feed one submission."></td>
-<td><img src="./assets/motif-jarvis.svg" width="100%" alt="Jarvis, Wake Shape: the band hears a shape in the air, then answers."></td>
-</tr>
-<tr>
-<td><img src="./assets/motif-content.svg" width="100%" alt="Content Engines, One To Many: one source splitting into four channels."></td>
-<td><a href="https://github.com/ArihantDeva/nexus-pathfinder"><img src="./assets/motif-pathfinder.svg" width="100%" alt="Nexus Pathfinder, Route Lit: a graph traversed and the route lighting up behind it."></a></td>
-</tr>
-<tr>
-<td><img src="./assets/motif-inquire.svg" width="100%" alt="Inquire, Grounded Answers: one question in, grounded answers back."></td>
-<td><img src="./assets/motif-leviathan.svg" width="100%" alt="Leviathan, Record Kept: the first system, wound down and kept."></td>
-</tr>
-</table>
+**Lumina** reads the words you form silently and acts on them, decoding on the device, so only text ever leaves it.
+
+<a href="https://www.luminawearables.com/"><img src="./assets/plate-lumina.svg" width="100%" alt="Lumina: eight dry-EMG channels, an on-device decoder, and a boundary that only text crosses."></a>
+
+**Leviathan** took a ticker and produced a DCF model, a research memo and an investor deck. Wound down after it found no product-market fit.
+
+<img src="./assets/plate-leviathan.svg" width="100%" alt="Leviathan: a 4,000-draw terminal value distribution with bear, base and bull scenarios, feeding three document outputs.">
+
+**Janus** reads a failed agent tool call and returns a typed verdict in one forward pass, never sampling a token, at 30B with a banked 1B proof of concept.
+
+<a href="https://github.com/ArihantDeva/janus"><img src="./assets/plate-janus.svg" width="100%" alt="Janus: four slots resolving in one pass rather than sequentially, against a calibrated verdict distribution and exit codes."></a>
+
+**Heimdall** is agent memory where every hit carries a trust verdict, so nothing gets built on a dead path, and dead anchors rehome themselves.
+
+<a href="https://github.com/ArihantDeva/heimdall"><img src="./assets/plate-heimdall.svg" width="100%" alt="Heimdall: a force-directed index of records and references, with STRONG, WEAK, STALE and REBUILT verdicts."></a>
+
+**Aegis** confines untrusted automation in two boundaries, capability-dropped at the door, with egress denied unless allow-listed.
+
+<a href="https://github.com/ArihantDeva/Aegis"><img src="./assets/plate-aegis.svg" width="100%" alt="Aegis: a hardened host holding a Docker sandbox and a Tart VM, with capabilities struck out and an egress allow-list."></a>
+
+**TrueSniper** polls the registrar directly and takes an open seat with the real enrollment request, confirming it against the response. Dry-run unless armed.
+
+<a href="https://github.com/ArihantDeva/TrueSniper"><img src="./assets/plate-truesniper.svg" width="100%" alt="TrueSniper: a poll timeline with a seat opening and enrolling, a seat grid with one open seat, and the four-step enrollment path."></a>
+
+**Hunt** found 36,550 company career boards by probing public company universes for endpoint shapes, then served them from a self-hosted index.
+
+<a href="https://github.com/ArihantDeva/hunt"><img src="./assets/plate-hunt.svg" width="100%" alt="Hunt: a treemap over five ATS families, the discovery path through public company universes, and server-side facets."></a>
+
+**Artemis** finds the job, detects the system behind it, tailors the resume, scores it against an 80 bar, and files it, every night.
+
+<img src="./assets/plate-artemis.svg" width="100%" alt="Artemis: five ATS systems feeding one engine through chord ribbons, beside the 60/30/10 scoring rule against a pass bar of 80.">
+
+**Jarvis** is a wake-word agent that never leaves the machine, with two commands wired to real work: a research brief, and a workstation.
+
+<img src="./assets/plate-jarvis.svg" width="100%" alt="Jarvis: an on-device waveform showing wake word then command, branching into two commands with their real effects.">
+
+**Content Engines** publish one source across six platforms behind a ledger that stops it ever posting the same thing twice.
+
+<img src="./assets/plate-content.svg" width="100%" alt="Content Engines: one source fanning out to six platforms, with a syndication ledger and an amplification drip holding quiet hours.">
+
+**Nexus Pathfinder** answers from the local corpus first and only reaches for a model when retrieval genuinely falls short.
+
+<a href="https://github.com/ArihantDeva/nexus-pathfinder"><img src="./assets/plate-pathfinder.svg" width="100%" alt="Nexus Pathfinder: a retrieved path lit through a local corpus graph, meeting a decision diamond before either local answer or model synthesis."></a>
+
+**Inquire** takes tenant complaints, rates urgency with reasoning, and puts the landlord in one console over a 13-table model with an audit log.
+
+<img src="./assets/plate-inquire.svg" width="100%" alt="Inquire: intake, triage and console stages, an urgency queue comparing model rating against tenant self-rating, and the 13-table spine.">
 
 Everything else runs, or ran, and isn't public. The long version of each is on [the site](https://arihantdeva.com).
 
@@ -42,10 +63,14 @@ Everything else runs, or ran, and isn't public. The long version of each is on [
 ## This page
 
 Every image is a committed SVG, drawn by [`scripts/render.mjs`](./scripts/render.mjs) and
-[`scripts/render-motifs.mjs`](./scripts/render-motifs.mjs), with the twelve project animations defined in
-[`scripts/motif.mjs`](./scripts/motif.mjs). No GIFs, no image service, nothing fetched from a third party.
-The palette is the site's own OKLCH tokens converted to sRGB by [`scripts/oklch.py`](./scripts/oklch.py);
-the type is JetBrains Mono, subset per image and embedded.
+[`scripts/render-plates.mjs`](./scripts/render-plates.mjs), with the twelve project diagrams defined in
+[`scripts/plates.mjs`](./scripts/plates.mjs). No GIFs, no image service, nothing fetched from a third party.
+
+The plates are generated rather than hand-placed. Charts come from d3, so the binned histogram, the chord
+ribbons, the force layout and the treemap are real layouts over real numbers. Signal traces are simplex noise
+on a seeded PRNG, so every build is byte-identical. The palette is the site's own OKLCH tokens converted to
+sRGB by [`scripts/oklch.py`](./scripts/oklch.py); the type is Instrument Serif and JetBrains Mono, subset per
+plate to the glyphs that plate draws and embedded.
 
 Motion is ambient CSS that loops. Nothing is a one shot, so the frame you land on is mid cycle, and with
 reduced motion on every image rests on its designed state rather than a blank one.

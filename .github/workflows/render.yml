@@ -59,7 +59,7 @@ jobs:
       # One named animation per project. Pure geometry plus CSS, no JSX and no
       # network fetch, so it runs here alongside the rest of the render.
       - name: Render project motifs
-        run: node scripts/render-motifs.mjs
+        run: node scripts/render-plates.mjs
 
       # A render that produces clipped text, tofu, or a dead nav link must never
       # reach the profile page.
