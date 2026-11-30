@@ -72,11 +72,23 @@ jobs:
       # A one-shot entrance animation satisfies "the pixels changed" but leaves
       # the page static for the rest of the visit. This samples each image
       # across a full cycle and fails if the motion does not sustain.
+      #
+      # It drives a real browser over CDP, so a browser has to exist. The runner
+      # ships one, but only chrome-headless-shell binds a debugging port
+      # reliably; plain `chromium` on ubuntu-latest is a snap shim that exits
+      # without listening, and the check then reports "did not expose a debugger".
+      - name: Install Chrome for DevTools
+        run: npx --yes @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/browsers"
+
       - name: Verify motion sustains
+        env:
+          CHROME_DIR: ${{ runner.temp }}/browsers
         run: |
           set -e
+          BIN=$(find "$CHROME_DIR" -name 'chrome-headless-shell' -type f | head -1)
+          echo "chrome: $BIN"
           for f in assets/*.svg; do
-            node scripts/sustain.mjs "$PWD/$f" 8 800
+            CHROME_BIN="$BIN" node scripts/sustain.mjs "$PWD/$f" 8 800
           done
 
       - name: Commit if anything changed
