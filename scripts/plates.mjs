@@ -114,21 +114,84 @@ function txt(x, y, content, o = {}) {
   return `<text ${parts.join(" ")}>${esc(content)}</text>`;
 }
 
+/* ── text measurement ───────────────────────────────────────────────────── */
+
+// Widths are read from the real font tables, not estimated. Instrument Serif is
+// proportional and the spread is wide ("I" is 0.249em, "W" is 0.651em), so a
+// character-count wrap either overflows the sheet or leaves a hole in it.
+import { readFileSync as readSync } from "node:fs";
+import { dirname as dirOf, join as joinPath } from "node:path";
+import { fileURLToPath as urlToPath } from "node:url";
+
+const METRICS = JSON.parse(
+  readSync(joinPath(dirOf(urlToPath(import.meta.url)), "fonts/metrics.json"), "utf8")
+);
+
+// JetBrains Mono is monospaced at exactly 0.60em, measured from the same tables.
+const MONO_ADVANCE = 0.6;
+
+function advance(text, family, size, letterSpacing = 0) {
+  const table = family === "serif" ? METRICS["Instrument Serif"].widths : null;
+  let em = 0;
+  for (const ch of text) {
+    em += table ? table[ch] ?? table["?"] ?? 0.5 : MONO_ADVANCE;
+  }
+  return em * size + [...text].length * letterSpacing;
+}
+
+// Greedy wrap against measured width. Words are never broken: a plate whose copy
+// cannot fit is a copy problem, and the verify gate will say so.
+function wrap(text, maxWidth, family, size, letterSpacing = 0) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (advance(candidate, family, size, letterSpacing) <= maxWidth || !line) {
+      line = candidate;
+    } else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 /* ── shared chrome ──────────────────────────────────────────────────────── */
 
 const MONO = (x, y, s, o = {}) => txt(x, y, s, { family: "mono", ...o });
 const SERIF = (x, y, s, o = {}) => txt(x, y, s, { family: "serif", ...o });
 
 // Every plate shares the same header: number, name, status, and the one line.
-function header({ part, name, status, statusColor, tagline }) {
+// The explanation is two or three plain sentences wide enough to actually read:
+// no acronym, no name the reader has to already know, nothing that needs the
+// project explained to explain the project. It wraps against measured font
+// metrics, so a longer rewrite moves the rule rather than running past it.
+const COPY_SIZE = 18;
+const COPY_LEADING = 1.42;
+const COPY_WIDTH = 932;
+const COPY_TOP = 54;
+
+export function headerHeight(copy) {
+  const lines = wrap(copy, COPY_WIDTH, "serif", COPY_SIZE);
+  return { lines, rule: COPY_TOP + (lines.length - 1) * COPY_SIZE * COPY_LEADING + 18 };
+}
+
+function header({ part, name, status, statusColor, copy }) {
+  const { lines, rule } = headerHeight(copy);
+  const copyEls = lines
+    .map((l, i) => SERIF(34, COPY_TOP + i * COPY_SIZE * COPY_LEADING, l, { size: COPY_SIZE, fill: C.fg2 }))
+    .join("\n");
+
   return `
-${MONO(34, 30, part, { size: 10, fill: C.muted, ls: 2 })}
-${MONO(96, 31, name, { size: 19, weight: 500, fill: C.amber, ls: 3.4 })}
-${MONO(966, 30, status, { size: 10, fill: statusColor, ls: 2, anchor: "end" })}
-${circ(978, 46, 2.4, ` fill="${statusColor}" opacity="0.9"`)}
-${SERIF(34, 62, tagline, { size: 20.5, fill: C.fg2 })}
-${lineEl(34, 82, 966, 82, ` stroke="${C.line}" stroke-width="1"`)}
-${rect(34, 81, 92, 2, ` fill="${C.amber}" class="sweepRule"`)}`;
+${MONO(34, 28, part, { size: 10, fill: C.muted, ls: 2 })}
+${MONO(96, 30, name, { size: 19, weight: 500, fill: C.amber, ls: 3.4 })}
+${MONO(966, 28, status, { size: 10, fill: statusColor, ls: 2, anchor: "end" })}
+${circ(978, 44, 2.4, ` fill="${statusColor}" opacity="0.9"`)}
+${copyEls}
+${lineEl(34, rule, 966, rule, ` stroke="${C.line}" stroke-width="1"`)}
+${rect(34, rule - 1, 92, 2, ` fill="${C.amber}" class="sweepRule"`)}`;
 }
 
 const DIAG_TOP = 100;
@@ -166,7 +229,7 @@ function lumina() {
       pathEl(d, ` fill="none" stroke="${C.blue}" stroke-width="1" opacity="${active ? 0.85 : 0.42}" class="emg c${c}"`)
     );
     tracks.push(
-      MONO(40, top + c * rowH + 12, `CH${c + 1}`, { size: 6.4, fill: C.muted, opacity: 0.75 })
+      MONO(40, top + c * rowH + 12, `ch ${c + 1}`, { size: 6.4, fill: C.muted, opacity: 0.75 })
     );
   }
 
@@ -185,8 +248,8 @@ function lumina() {
 
   return `
 ${tracks.join("")}
-${MONO(40, 112, "8-CHANNEL DRY EMG", { size: 8.5, fill: C.blue, ls: 1.6 })}
-${MONO(40, 344, "SILENT ARTICULATION, NO ACOUSTIC PATH", { size: 7.6, fill: C.muted, ls: 1.2 })}
+${MONO(40, 112, "EIGHT CHANNELS, SKIN SURFACE", { size: 8.5, fill: C.blue, ls: 1.6 })}
+${MONO(40, 344, "WORDS FORMED IN SILENCE, NEVER SPOKEN OUT LOUD", { size: 7.6, fill: C.muted, ls: 1.2 })}
 
 ${pathEl(`M 380 202 L 424 202`, ` stroke="${C.amber}" stroke-width="1.4" marker-end="url(#arw)"`)}
 
@@ -280,9 +343,9 @@ function leviathan() {
 
   // Output stack: the three artefacts the pipeline produced.
   const outs = [
-    ["XLS", "DCF model", 0],
-    ["DOC", "research memo", 1],
-    ["PPT", "investor deck", 2],
+    ["1", "valuation sheet", 0],
+    ["2", "written report", 1],
+    ["3", "slide deck", 2],
   ]
     .map(
       ([tag, lbl, i], k) =>
@@ -297,27 +360,27 @@ function leviathan() {
     .join("");
 
   const inputs = [
-    "WACC + DCF",
-    "peer comps",
-    "Monte Carlo",
-    "Beneish M",
+    "valuation model",
+    "peer comparison",
+    "randomised scenarios",
+    "accounting red flags",
   ]
     .map((s, i) => MONO(590, 314 + i * 15, s, { size: 7.4, fill: C.muted }) + circ(584, 311 + i * 15, 1.8, ` fill="${C.blue}" opacity="0.7"`))
     .join("");
 
   return `
-${MONO(PX, 112, "TERMINAL VALUE DISTRIBUTION, 4,000 DRAWS", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(PX, 112, "FOUR THOUSAND MODELLED OUTCOMES", { size: 8, fill: C.blue, ls: 1.5 })}
 ${lineEl(PX, PY + PH, PX + PW, PY + PH, ` stroke="${C.line2}" stroke-width="1"`)}
 ${bars}
 ${marks}
 ${axis}
 ${rect(744, 132, 212, 1, ` fill="${C.line}"`)}
-${MONO(744, 152, "TICKER IN", { size: 7.6, fill: C.amber, ls: 1.4 })}
+${MONO(744, 152, "COMPANY IN", { size: 7.6, fill: C.amber, ls: 1.4 })}
 ${inputs}
-${MONO(744, 300, "TICKER OUT", { size: 7.6, fill: C.amber, ls: 1.4 })}
+${MONO(744, 300, "DOCUMENTS OUT", { size: 7.6, fill: C.amber, ls: 1.4 })}
 ${outs}
-${MONO(PX, 356, "FAILED TO FIND PRODUCT MARKET FIT", { size: 8, fill: C.rust, ls: 1.5 })}
-${MONO(PX + 268, 356, "source retained", { size: 7.4, fill: C.muted })}
+${MONO(PX, 356, "NOBODY WOULD PAY FOR IT", { size: 8, fill: C.rust, ls: 1.5 })}
+${MONO(PX + 268, 356, "code kept, service stopped", { size: 7.4, fill: C.muted })}
 `;
 }
 
@@ -380,9 +443,9 @@ function janus() {
     .join("");
 
   const codeRows = [
-    ["0", "allow", C.phosphor],
-    ["2", "ask", C.amber],
-    ["3", "block", C.rust],
+    ["0", "carry on", C.phosphor],
+    ["2", "ask a person", C.amber],
+    ["3", "stop", C.rust],
   ]
     .map(
       ([code, lbl, col], i) =>
@@ -392,21 +455,21 @@ function janus() {
     .join("");
 
   return `
-${MONO(58, 112, "ONE FORWARD PASS, 4 SLOTS, NO TOKEN SAMPLED", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(58, 112, "ONE PASS, FOUR ANSWERS, NOTHING GUESSED ONE AT A TIME", { size: 8, fill: C.blue, ls: 1.4 })}
 ${slotEls}
 ${pass}
 ${MONO(58, 222, "autoregressive, for contrast", { size: 7, fill: C.muted })}
 ${auto}
 ${MONO(bx, 112, "TYPED VERDICT", { size: 8, fill: C.blue, ls: 1.4 })}
 ${bars}
-${MONO(bx, 292, "calibrated: temperature fit", { size: 7.2, fill: C.muted })}
-${MONO(bx, 304, "per-class recall printed", { size: 7.2, fill: C.muted })}
-${MONO(744, 122, "EXIT CODE", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(bx, 292, "confidence matches reality", { size: 7.2, fill: C.muted })}
+${MONO(bx, 304, "each verdict scored separately", { size: 7.2, fill: C.muted })}
+${MONO(744, 122, "RESULT", { size: 8, fill: C.blue, ls: 1.4 })}
 ${codeRows}
-${MONO(744, 260, "30B QLoRA runtime tier", { size: 7.4, fill: C.phosphor })}
-${MONO(744, 274, "1B frozen encoder banked", { size: 7.2, fill: C.muted })}
-${MONO(744, 286, "the mechanism at 82.2%", { size: 7.2, fill: C.muted })}
-${MONO(744, 312, "milliseconds, no generation", { size: 7.2, fill: C.muted })}
+${MONO(744, 260, "30 billion parameter model", { size: 7.4, fill: C.phosphor })}
+${MONO(744, 274, "smaller model proved the idea", { size: 7.2, fill: C.muted })}
+${MONO(744, 286, "at 82 percent accuracy", { size: 7.2, fill: C.muted })}
+${MONO(744, 312, "answers in milliseconds", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -472,10 +535,10 @@ function heimdall() {
 
   // The verdict a caller actually sees, and the schema behind it.
   const verdicts = [
-    ["STRONG", "verified on disk", C.amber],
-    ["WEAK", "plausible, unverified", C.blue],
-    ["STALE", "path gone, prune", C.rust],
-    ["REBUILT", "rehomed to a new path", C.phosphor],
+    ["STRONG", "file confirmed to exist", C.amber],
+    ["WEAK", "looks right, not checked", C.blue],
+    ["STALE", "file deleted, remove it", C.rust],
+    ["REBUILT", "file moved, found again", C.phosphor],
   ]
     .map(
       ([v, d, col], i) =>
@@ -494,20 +557,20 @@ function heimdall() {
     .join("");
 
   return `
-${MONO(40, 112, "FORCE-DIRECTED INDEX", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(40, 112, "EVERY RECORD AND WHAT IT POINTS AT", { size: 8, fill: C.blue, ls: 1.5 })}
 ${edges}
 ${dots}
 ${verdicts}
 ${tools}
 ${MONO(744, 122, "SYNC", { size: 8, fill: C.blue, ls: 1.4 })}
-${MONO(744, 144, "edit-log driven", { size: 7.4, fill: C.muted })}
-${MONO(744, 156, "no full rescans", { size: 7.4, fill: C.muted })}
-${MONO(744, 184, "SELF-HEALING", { size: 8, fill: C.blue, ls: 1.4 })}
-${MONO(744, 206, "dead anchors rehome", { size: 7.4, fill: C.muted })}
-${MONO(744, 218, "or get pruned", { size: 7.4, fill: C.muted })}
-${MONO(744, 246, "beats grep on", { size: 7.4, fill: C.phosphor })}
-${MONO(744, 258, "cross-project recall", { size: 7.4, fill: C.muted })}
-${MONO(40, 356, "every hit carries a verdict, so an agent never acts on a dead path", { size: 7.6, fill: C.muted })}
+${MONO(744, 144, "tracks each edit", { size: 7.4, fill: C.muted })}
+${MONO(744, 156, "never re-reads everything", { size: 7.4, fill: C.muted })}
+${MONO(744, 184, "REPAIRS ITSELF", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(744, 206, "moved files get found", { size: 7.4, fill: C.muted })}
+${MONO(744, 218, "deleted ones get dropped", { size: 7.4, fill: C.muted })}
+${MONO(744, 246, "better than text search", { size: 7.4, fill: C.phosphor })}
+${MONO(744, 258, "across every project", { size: 7.4, fill: C.muted })}
+${MONO(40, 356, "every answer says how much it can be trusted", { size: 7.6, fill: C.muted })}
 `;
 }
 
@@ -520,21 +583,21 @@ function aegis() {
   const host = { x: 40, y: 108, w: 560, h: 252 };
 
   // Capabilities that get dropped at the door.
-  const caps = ["NET_ADMIN", "SYS_PTRACE", "host FS", "setuid", "raw sockets"];
+  const caps = ["network control", "read other processes", "your file system", "change user", "raw connections"];
   const dropped = caps
     .map((c, i) => {
       const y = 132 + i * 20;
       return (
         MONO(60, y, c, { size: 7, fill: C.muted }) +
         lineEl(56, y - 3, 56 + c.length * 4.4, y - 3, ` stroke="${C.rust}" stroke-width="1" opacity="0.8"`) +
-        MONO(160, y, "dropped", { size: 6.4, fill: C.rust, opacity: 0.8 })
+        MONO(160, y, "removed", { size: 6.4, fill: C.rust, opacity: 0.8 })
       );
     })
     .join("");
 
   const sandboxes = [
-    { x: 216, y: 136, w: 172, h: 96, t: "DOCKER", s: "web tasks", col: C.blue },
-    { x: 216, y: 246, w: 172, h: 96, t: "TART VM", s: "native macOS", col: C.phosphor },
+    { x: 216, y: 136, w: 172, h: 96, t: "WEB WORK", s: "in a container", col: C.blue },
+    { x: 216, y: 246, w: 172, h: 96, t: "NATIVE WORK", s: "in a whole machine", col: C.phosphor },
   ]
     .map(
       (b, i) =>
@@ -579,19 +642,19 @@ function aegis() {
   return `
 ${rect(host.x, host.y, host.w, host.h, ` fill="none" stroke="${C.line2}" stroke-width="1.2" rx="4"`)}
 ${rect(host.x, host.y, host.w, host.h, ` fill="${C.blueDeep}" opacity="0.04" rx="4"`)}
-${MONO(host.x + 14, host.y + 20, "HOST, UNTOUCHED", { size: 8, fill: C.blue, ls: 1.5 })}
-${MONO(host.x + 14, host.y + 40, "capability drop", { size: 7, fill: C.muted })}
+${MONO(host.x + 14, host.y + 20, "YOUR MACHINE, UNTOUCHED", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(host.x + 14, host.y + 40, "privileges removed", { size: 7, fill: C.muted })}
 ${dropped}
 ${sandboxes}
-${MONO(216, 128, "TWO BOUNDARIES", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(216, 128, "TWO SEPARATE CAGES", { size: 8, fill: C.blue, ls: 1.4 })}
 ${lineEl(wall, 108, wall, 360, ` stroke="${C.rust}" stroke-width="1.6" opacity="0.8"`)}
 ${lineEl(wall, 108, wall, 360, ` stroke="${C.rust}" stroke-width="6" opacity="0.12" class="wallGlow"`)}
-${MONO(wall + 14, 122, "EGRESS", { size: 8, fill: C.rust, ls: 1.5 })}
-${MONO(wall + 14, 136, "default deny", { size: 7, fill: C.muted })}
+${MONO(wall + 14, 122, "OUTBOUND", { size: 8, fill: C.rust, ls: 1.5 })}
+${MONO(wall + 14, 136, "blocked unless listed", { size: 7, fill: C.muted })}
 ${egress}
-${MONO(744, 330, "$SANDBOX_ALLOW", { size: 7.6, fill: C.phosphor })}
-${MONO(744, 344, "4-round security audit, passed", { size: 7.2, fill: C.muted })}
-${MONO(40, 356, "off-screen by construction, headless default, live watch over VNC when asked", { size: 7.4, fill: C.muted })}
+${MONO(744, 330, "the allow list", { size: 7.6, fill: C.phosphor })}
+${MONO(744, 344, "survived four rounds of attack", { size: 7.2, fill: C.muted })}
+${MONO(40, 356, "runs where you cannot see it, watchable on request", { size: 7.4, fill: C.muted })}
 `;
 }
 
@@ -640,10 +703,10 @@ function truesniper() {
   }
 
   const steps = [
-    ["1", "poll SOC API", "no page render on the detect path"],
-    ["2", "detect seat", "direct, not scraped HTML"],
-    ["3", "addCourses", "the real enrollment request"],
-    ["4", "verify", "Transaction Summary checked"],
+    ["1", "asks the registrar", "never loads the web page"],
+    ["2", "spots an open seat", "reads data, not the page"],
+    ["3", "sends the request", "the same one a browser sends"],
+    ["4", "checks the reply", "confirms against the receipt"],
   ]
     .map(
       ([n, t, d], i) => {
@@ -660,20 +723,20 @@ function truesniper() {
     .join("");
 
   return `
-${MONO(52, 108, "SOC POLL CADENCE", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(52, 108, "HOW OFTEN IT ASKS THE REGISTRAR", { size: 8, fill: C.blue, ls: 1.5 })}
 ${rect(TX, TY, TW, TH, ` fill="${C.blueDeep}" opacity="0.05"`)}
 ${lineEl(TX, TY + TH, TX + TW, TY + TH, ` stroke="${C.line2}" stroke-width="1"`)}
 ${ticks.join("")}
 ${markers}
 ${MONO(TX, TY + TH + 16, "requests", { size: 6.6, fill: C.muted })}
 ${MONO(TX + TW, TY + TH + 16, "time", { size: 6.6, fill: C.muted, anchor: "end" })}
-${MONO(52, 236, "SECTION SEATS", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(52, 236, "SEATS IN EACH SECTION", { size: 8, fill: C.blue, ls: 1.5 })}
 ${grid.join("")}
-${MONO(52, 356, "--armed", { size: 8, fill: C.amber })}
-${MONO(104, 356, "required to enroll; dry-run is the default", { size: 7.4, fill: C.muted })}
-${MONO(736, 356, "drop ladder verified", { size: 7.2, fill: C.muted })}
+${MONO(52, 344, "safety catch", { size: 8, fill: C.amber })}
+${MONO(52, 356, "nothing happens until you arm it", { size: 7.4, fill: C.muted })}
+${MONO(736, 356, "each swap confirmed", { size: 7.2, fill: C.muted })}
 ${steps}
-${MONO(700, 348, "conflict groups, credit cap enforced", { size: 7, fill: C.muted })}
+${MONO(700, 348, "clashes and credit limits respected", { size: 7, fill: C.muted })}
 `;
 }
 
@@ -714,7 +777,7 @@ function hunt() {
     .join("");
 
   // Discovery: probe public universes for endpoints.
-  const universes = ["index constituents", "SEC EDGAR filers", "public company lists"];
+  const universes = ["stock index members", "public filings", "company lists"];
   const probe = universes
     .map((u, i) => {
       const y = 140 + i * 26;
@@ -722,14 +785,14 @@ function hunt() {
         MONO(540, y, u, { size: 7.4, fill: C.fg2 }) +
         lineEl(536, y + 6, 700, y + 6, ` stroke="${C.line2}" stroke-width="0.8"`) +
         lineEl(700, y - 3, 726, y - 3, ` stroke="${C.amber}" stroke-width="1.2" marker-end="url(#arw)"`) +
-        MONO(734, y, "/careers", { size: 6.6, fill: C.muted })
+        MONO(734, y, "which address answers", { size: 6.6, fill: C.muted })
       );
     })
     .join("");
 
   const facets = [
-    ["ATS type", 0.9],
-    ["live status", 0.66],
+    ["which system", 0.9],
+    ["still hiring", 0.66],
     ["bookmarks", 0.4],
   ]
     .map(
@@ -741,18 +804,18 @@ function hunt() {
     .join("");
 
   return `
-${MONO(52, 108, "36,550 BOARDS ACROSS 5 ATS FAMILIES", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(52, 108, "36,550 COMPANY JOB BOARDS, FIVE SYSTEMS", { size: 8, fill: C.blue, ls: 1.5 })}
 ${cells}
 ${labels}
-${MONO(540, 120, "DISCOVERY BY PROBING", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(540, 120, "FOUND BY TESTING ADDRESSES", { size: 8, fill: C.blue, ls: 1.4 })}
 ${probe}
-${MONO(540, 222, "SERVER-SIDE FACETS", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(540, 222, "FILTERS THAT RUN ON THE SERVER", { size: 8, fill: C.blue, ls: 1.4 })}
 ${facets}
-${MONO(540, 320, "self-hosted SQLite index", { size: 7.4, fill: C.phosphor })}
-${MONO(540, 332, "Python 3.9+, FastAPI", { size: 7.2, fill: C.muted })}
-${MONO(736, 320, "14-check API suite", { size: 7.2, fill: C.muted })}
-${MONO(736, 332, "zero-console E2E journey", { size: 7.2, fill: C.muted })}
-${MONO(52, 356, "boards found by probing public company universes for ATS endpoints, not scraped from a list", { size: 7.2, fill: C.muted })}
+${MONO(540, 320, "runs on your machine", { size: 7.4, fill: C.phosphor })}
+${MONO(540, 332, "Python, small web server", { size: 7.2, fill: C.muted })}
+${MONO(736, 320, "fourteen automated checks", { size: 7.2, fill: C.muted })}
+${MONO(736, 332, "walked through by hand, no errors", { size: 7.2, fill: C.muted })}
+${MONO(52, 356, "each board was found by testing addresses, not copied from a list", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -833,33 +896,34 @@ function artemis() {
     MONO(barX, SY - 20, "pass bar 80", { size: 7, fill: C.rust, anchor: "middle" });
 
   const tail = [
-    ["JD match", "reads the description"],
-    ["tailor", "4 skill groups, source-true"],
-    ["audit gate", "no invented numbers"],
-    ["submit", "ledger-driven, resumable"],
+    ["matches the posting", "reads what they asked for"],
+    ["rewrites the resume", "four groups, nothing invented"],
+    ["checked for false claims", "no made up figures"],
+    ["sends it", "remembers where it stopped"],
   ]
     .map(
       ([t, d], i) =>
-        MONO(SX, 236 + i * 26, t, { size: 8, fill: C.fg2 }) +
-        MONO(SX + 92, 236 + i * 26, d, { size: 7.2, fill: C.muted }) +
-        circ(SX - 8, 233 + i * 26, 1.8, ` fill="${C.blue}" opacity="0.7"`)
+        MONO(SX, 232 + i * 30, t, { size: 8, fill: C.fg2 }) +
+        MONO(SX, 242 + i * 30, d, { size: 7, fill: C.muted }) +
+        circ(SX - 8, 229 + i * 30, 1.8, ` fill="${C.blue}" opacity="0.7"`)
     )
     .join("");
 
   return `
-${MONO(40, 108, "FIVE ATS, ONE ENGINE", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(40, 108, "FIVE SCREENING SYSTEMS, ONE ENGINE", { size: 8, fill: C.blue, ls: 1.5 })}
 ${ribbons}
 ${groups}
 ${circ(CX, CY, 26, ` fill="${C.bg}" stroke="${C.amber}" stroke-width="1.2"`)}
-${MONO(CX, CY + 4, "1M", { size: 9, weight: 500, fill: C.amber, anchor: "middle" })}
-${MONO(CX, CY + 15, "jobs", { size: 5.6, fill: C.muted, anchor: "middle" })}
-${MONO(SX, 112, "ATS SCORE, WEIGHTED", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(CX, CY + 3, "ONE", { size: 8, weight: 500, fill: C.amber, anchor: "middle" })}
+${MONO(CX, CY + 12, "MILLION", { size: 6, weight: 500, fill: C.amber, anchor: "middle" })}
+${MONO(CX, CY + 21, "POSTINGS", { size: 4.6, fill: C.muted, anchor: "middle" })}
+${MONO(SX, 112, "HOW THE RESUME IS SCORED", { size: 8, fill: C.blue, ls: 1.4 })}
 ${stack}
 ${passBar}
 ${MONO(SX, SY + 40, `scored ${score} at submission`, { size: 7.2, fill: C.phosphor })}
-${MONO(SX + SW, SY + 40, "reject if under 80", { size: 7.2, fill: C.muted, anchor: "end" })}
+${MONO(SX + SW, SY + 40, "never sends below the pass mark", { size: 7.2, fill: C.muted, anchor: "end" })}
 ${tail}
-${MONO(40, 356, "65+ modules, 500+ functions, runs every night on launchd", { size: 7.4, fill: C.muted })}
+${MONO(40, 356, "runs unattended every night", { size: 7.4, fill: C.muted })}
 `;
 }
 
@@ -885,8 +949,8 @@ function jarvis() {
   const mirror = line().x((p) => p[0]).y((p) => 214 + (214 - p[1])).curve(curveBasis)(pts);
 
   const branches = [
-    ["research <topic>", "generates a PDF research brief", C.blue, 0],
-    ["suit up", "soundtrack, project site, tmux workstation", C.amber, 1],
+    ["research a topic", "writes you a research brief", C.blue, 0],
+    ["suit up", "music, the project page, a terminal", C.amber, 1],
   ]
     .map(([cmd, effect, col, i]) => {
       const y = 286 + i * 46;
@@ -900,7 +964,7 @@ function jarvis() {
     .join("");
 
   return `
-${MONO(52, 112, "ON-DEVICE, NO CLOUD ON THE WAKE PATH", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(52, 112, "LISTENS ON YOUR MACHINE, AUDIO NEVER LEAVES", { size: 8, fill: C.blue, ls: 1.5 })}
 ${lineEl(52, 214, 470, 214, ` stroke="${C.line}" stroke-width="0.8" opacity="0.6"`)}
 ${pathEl(wave, ` fill="none" stroke="${C.blue}" stroke-width="1.1" opacity="0.9"`)}
 ${pathEl(mirror, ` fill="none" stroke="${C.blue}" stroke-width="0.8" opacity="0.35"`)}
@@ -909,11 +973,11 @@ ${MONO(186, 196, "command", { size: 6.6, fill: C.amber, ls: 1 })}
 ${g("wakePing", circ(96, 214, 5, ` fill="none" stroke="${C.amber}" stroke-width="1.2"`))}
 ${lineEl(470, 160, 512, 160, ` stroke="${C.line2}" stroke-width="1"`)}
 
-${MONO(540, 128, "TWO COMMANDS", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(540, 128, "TWO THINGS IT DOES", { size: 8, fill: C.blue, ls: 1.4 })}
 ${branches}
 
-${MONO(52, 356, "wake-word gated, entirely local, no audio leaves the machine", { size: 7.4, fill: C.muted })}
-${MONO(744, 356, "hotword model on device", { size: 7.2, fill: C.muted })}
+${MONO(52, 356, "nothing starts until it hears the wake word", { size: 7.4, fill: C.muted })}
+${MONO(744, 356, "the wake word runs locally", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -983,22 +1047,22 @@ function content() {
   }).join("");
 
   return `
-${MONO(40, 108, "SIX PLATFORMS, ONE SOURCE", { size: 8, fill: C.blue, ls: 1.5 })}
+${MONO(40, 108, "ONE PIECE, SIX PLACES", { size: 8, fill: C.blue, ls: 1.5 })}
 ${ribbons}
 ${groups}
 ${circ(CX, CY, 24, ` fill="${C.bg}" stroke="${C.amber}" stroke-width="1.2"`)}
 ${MONO(CX, CY + 3, "1", { size: 11, weight: 500, fill: C.amber, anchor: "middle" })}
 ${MONO(CX, CY + 14, "source", { size: 5.4, fill: C.muted, anchor: "middle" })}
 
-${MONO(520, 128, "SYNDICATION LEDGER", { size: 8, fill: C.blue, ls: 1.4 })}
-${MONO(520, 152, "dry-run-able, deduped, never double-posts", { size: 7, fill: C.amber })}
+${MONO(520, 128, "RECORD OF WHAT ALREADY WENT OUT", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(520, 152, "never posts the same thing twice", { size: 7, fill: C.amber })}
 ${ledger}
-${MONO(520, 306, "AMPLIFICATION DRIP, QUIET HOURS HELD", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(520, 306, "SHARED IN SMALL AMOUNTS, DAYTIME ONLY", { size: 8, fill: C.blue, ls: 1.4 })}
 ${drip}
-${MONO(744, 250, "captcha solver", { size: 7.2, fill: C.muted })}
-${MONO(744, 262, "for login walls", { size: 7.2, fill: C.muted })}
-${MONO(744, 288, "per-platform engines", { size: 7.2, fill: C.phosphor })}
-${MONO(520, 356, "x-engine, linkedin-engine, substack, bluesky, threads, medium mirror, all on launchd", { size: 7.2, fill: C.muted })}
+${MONO(744, 250, "gets past human checks", { size: 7.2, fill: C.muted })}
+${MONO(744, 262, "on login screens", { size: 7.2, fill: C.muted })}
+${MONO(744, 288, "one engine per platform", { size: 7.2, fill: C.phosphor })}
+${MONO(520, 356, "each platform has its own engine, all running unattended", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -1050,8 +1114,8 @@ function pathfinder() {
   const diamond = `M ${DX} ${DY - 44} L ${DX + 62} ${DY} L ${DX} ${DY + 44} L ${DX - 62} ${DY} Z`;
 
   const outcomes = [
-    ["LOCAL ANSWER", "no cloud round-trip", C.phosphor, 1],
-    ["LLM SYNTHESIS", "only when retrieval falls short", C.amber, 2],
+    ["ANSWERS LOCALLY", "nothing sent anywhere", C.phosphor, 1],
+    ["ASKS A LANGUAGE MODEL", "only when the documents miss", C.amber, 2],
   ]
     .map(([t, d, col, i]) => {
       const y = 150 + (i - 1) * 118;
@@ -1066,23 +1130,23 @@ function pathfinder() {
     .join("");
 
   return `
-${MONO(40, 108, "DETERMINISTIC RETRIEVAL OVER A LOCAL CORPUS", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(40, 108, "READS YOUR OWN DOCUMENTS FIRST", { size: 8, fill: C.blue, ls: 1.4 })}
 ${edges}
 ${dots}
 ${pathEl(routeD, ` fill="none" stroke="${C.amber}" stroke-width="2" stroke-dasharray="300 300" class="route"`)}
 ${routePts.map(([px, py]) => circ(px, py, 4, ` fill="${C.amber}"`)).join("")}
 ${lineEl(366, 240, 490, 240, ` stroke="${C.amber}" stroke-width="1.4" marker-end="url(#arw)"`)}
 ${pathEl(diamond, ` fill="${C.blueDeep}" opacity="0.12" stroke="${C.blue}" stroke-width="1.2"`)}
-${MONO(DX, DY - 6, "retrievable", { size: 7, fill: C.fg2, anchor: "middle" })}
+${MONO(DX, DY - 6, "in the documents", { size: 7, fill: C.fg2, anchor: "middle" })}
 ${MONO(DX, DY + 6, "?", { size: 12, weight: 500, fill: C.blue, anchor: "middle" })}
 ${pathEl(`M ${DX + 62} ${DY} L 694 150`, ` stroke="${C.phosphor}" stroke-width="1.2"`) }
 ${MONO(DX + 78, DY - 44, "yes", { size: 7, fill: C.phosphor })}
 ${pathEl(`M ${DX + 62} ${DY} L 694 268`, ` stroke="${C.amber}" stroke-width="1.2"`) }
 ${MONO(DX + 84, DY + 26, "no", { size: 7, fill: C.amber })}
 ${outcomes}
-${MONO(700, 340, "local-first enforced end to end", { size: 7.2, fill: C.phosphor })}
-${MONO(700, 352, "optional Fireworks only past the branch", { size: 7.2, fill: C.muted })}
-${MONO(40, 356, "large corpus stays on the machine; the model is a fallback, not the default", { size: 7.2, fill: C.muted })}
+${MONO(700, 340, "documents win whenever they can", { size: 7.2, fill: C.phosphor })}
+${MONO(700, 352, "a model is the exception, not the rule", { size: 7.2, fill: C.muted })}
+${MONO(40, 356, "your documents stay local; the model is the fallback", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -1094,7 +1158,7 @@ ${MONO(40, 356, "large corpus stays on the machine; the model is a fallback, not
 function inquire() {
   const stages = [
     ["INTAKE", "submits", C.blue],
-    ["TRIAGE", "AI urgency", C.amber],
+    ["TRIAGE", "rates urgency", C.amber],
     ["CONSOLE", "landlord", C.phosphor],
   ]
     .map(([t, s, col], i) => {
@@ -1162,16 +1226,16 @@ function inquire() {
 
   return `
 ${stages}
-${MONO(52, 216, "TRIAGE QUEUE, AI URGENCY AGAINST SELF-RATING", { size: 8, fill: C.blue, ls: 1.3 })}
+${MONO(52, 216, "HOW URGENT IT LOOKS, AGAINST HOW URGENT THEY SAID", { size: 8, fill: C.blue, ls: 1.3 })}
 ${queue}
-${MONO(52, 356, "the mark is the tenant's own rating; the bar is the model's, with reasoning shown", { size: 7, fill: C.muted })}
-${MONO(640, 118, "13-TABLE MODEL", { size: 8, fill: C.blue, ls: 1.4 })}
+${MONO(52, 356, "the tick is what the tenant said; the bar is what the system judged", { size: 7, fill: C.muted })}
+${MONO(640, 118, "THIRTEEN CONNECTED RECORDS", { size: 8, fill: C.blue, ls: 1.4 })}
 ${tableEdges}
 ${tableEls}
-${MONO(640, 296, "admin override recorded", { size: 7, fill: C.phosphor })}
-${MONO(640, 308, "status events + audit log", { size: 7, fill: C.muted })}
-${MONO(640, 330, "tenant submits, AI triages,", { size: 7.2, fill: C.muted })}
-${MONO(640, 342, "landlord works one console", { size: 7.2, fill: C.muted })}
+${MONO(640, 296, "overrides are logged", { size: 7, fill: C.phosphor })}
+${MONO(640, 308, "every change kept", { size: 7, fill: C.muted })}
+${MONO(640, 330, "tenant reports, system sorts,", { size: 7.2, fill: C.muted })}
+${MONO(640, 342, "landlord sees one list", { size: 7.2, fill: C.muted })}
 `;
 }
 
@@ -1183,8 +1247,7 @@ export const PLATES = {
     name: "LUMINA",
     status: "IN DEVELOPMENT",
     statusColor: C.rust,
-    tagline:
-      "A wearable band that reads the words you form silently and acts on them, decoded on the device.",
+    copy: "A wristband that reads the words you form in your mouth without speaking them. The decoding runs on the band itself, so the sound of your voice never leaves your arm, and only the finished instruction is sent onward.",
     draw: lumina,
   },
   leviathan: {
@@ -1192,8 +1255,7 @@ export const PLATES = {
     name: "LEVIATHAN",
     status: "SUNSET",
     statusColor: C.muted,
-    tagline:
-      "An equity research platform: a ticker in, a DCF model, a research memo and a deck out. Wound down.",
+    copy: "An equity research platform: give it a company and it produced a valuation spreadsheet, a written report and a slide deck. It modelled the valuation four thousand different ways to show a range instead of one confident number. It never found enough paying users and was wound down.",
     draw: leviathan,
   },
   janus: {
@@ -1201,8 +1263,7 @@ export const PLATES = {
     name: "JANUS",
     status: "OPEN SOURCE",
     statusColor: C.phosphor,
-    tagline:
-      "A calibrated classifier that reads a failed agent tool call and returns a typed verdict in one pass.",
+    copy: "When an agent's tool call fails, something has to decide whether the call was wrong or the input was. Janus reads the failure and answers with one of three named verdicts, and it is calibrated, so the confidence it reports matches how often it is actually right.",
     draw: janus,
   },
   heimdall: {
@@ -1210,8 +1271,7 @@ export const PLATES = {
     name: "HEIMDALL",
     status: "OPEN SOURCE",
     statusColor: C.phosphor,
-    tagline:
-      "A knowledge layer for coding agents, where every hit carries a trust verdict, so nothing acts on a dead path.",
+    copy: "A memory layer for coding agents, so a new session can find what an older one already worked out instead of starting over. Every result carries a trust label saying whether the file behind it still exists, which stops an agent from confidently acting on something that was deleted months ago.",
     draw: heimdall,
   },
   aegis: {
@@ -1219,8 +1279,7 @@ export const PLATES = {
     name: "AEGIS",
     status: "OPEN SOURCE",
     statusColor: C.phosphor,
-    tagline:
-      "An isolation boundary for untrusted automation: two sandboxes, capability-dropped, egress denied by default.",
+    copy: "A cage for running an untrusted agent. Two separate enclosures hold it, one for web work and one for the native machine, and neither can reach the file system or the network beyond an explicit allow list, so a misbehaving agent has nowhere to go.",
     draw: aegis,
   },
   truesniper: {
@@ -1228,8 +1287,7 @@ export const PLATES = {
     name: "TRUESNIPER",
     status: "OPEN SOURCE",
     statusColor: C.phosphor,
-    tagline:
-      "A Rust enrollment sniper that polls the registrar directly and confirms the seat against the real response.",
+    copy: "A tool that watches a university course registration system and takes a seat the moment one frees up. It asks the registrar directly rather than reading the web page, and it confirms the enrollment against the registrar's own reply. It does nothing until explicitly armed.",
     draw: truesniper,
   },
   hunt: {
@@ -1237,8 +1295,7 @@ export const PLATES = {
     name: "HUNT",
     status: "OPEN SOURCE",
     statusColor: C.phosphor,
-    tagline:
-      "36,550 company career boards found by probing public company universes, browsable through a self-hosted index.",
+    copy: "A searchable index of thirty six thousand company job boards, discovered by testing which address pattern each company's careers page answers on. You run it yourself, so the whole index sits on your own machine and nothing is sent anywhere.",
     draw: hunt,
   },
   artemis: {
@@ -1246,8 +1303,7 @@ export const PLATES = {
     name: "ARTEMIS",
     status: "RUNNING",
     statusColor: C.amber,
-    tagline:
-      "An application engine: it finds the job, detects the system, tailors the resume, scores it, and files it nightly.",
+    copy: "An application engine that runs overnight: it finds a job posting, works out which screening system the employer uses, and rewrites a resume to match the posting. It then scores that resume against a pass mark before filing it, and refuses to send one that scores below the mark.",
     draw: artemis,
   },
   jarvis: {
@@ -1255,8 +1311,7 @@ export const PLATES = {
     name: "JARVIS",
     status: "RUNNING",
     statusColor: C.amber,
-    tagline:
-      "A wake-word voice agent that runs entirely on the machine, with two commands wired into real work.",
+    copy: "A voice assistant that runs entirely on the machine it is installed on, waiting for a wake word and sending no audio outward. Two spoken commands are wired to real work: one produces a written research brief, the other opens a working environment with music already playing.",
     draw: jarvis,
   },
   content: {
@@ -1264,8 +1319,7 @@ export const PLATES = {
     name: "CONTENT ENGINES",
     status: "RUNNING",
     statusColor: C.amber,
-    tagline:
-      "One source published across six platforms, with a syndication ledger that stops it ever posting twice.",
+    copy: "One piece of writing, published to six different platforms, each of which needs its own format and login. A running record of what was already sent stops the same piece from ever going out twice, and posting pauses outside working hours on purpose.",
     draw: content,
   },
   pathfinder: {
@@ -1273,8 +1327,7 @@ export const PLATES = {
     name: "NEXUS PATHFINDER",
     status: "BETA",
     statusColor: C.blue,
-    tagline:
-      "A retrieval console that answers from the local corpus first and reaches for a model only when it cannot.",
+    copy: "A question answering tool for supply chain crises that reads its own local document collection before anything else. If the answer is genuinely in there, it comes back without contacting a remote service at all, and only a question the collection cannot answer is passed to a large language model.",
     draw: pathfinder,
   },
   inquire: {
@@ -1282,8 +1335,7 @@ export const PLATES = {
     name: "INQUIRE",
     status: "BETA",
     statusColor: C.blue,
-    tagline:
-      "Tenant intake and triage for small landlords: tenants submit, the model rates urgency, landlords work one console.",
+    copy: "A complaint intake tool for small landlords: a tenant describes a problem, and the system rates how urgent it looks while showing its reasoning. The landlord sees the queue in one place, can overrule any rating, and every change is recorded.",
     draw: inquire,
   },
 };
