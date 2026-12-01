@@ -2,7 +2,6 @@
 
 ## Projects
 
-One animated sheet. It opens with the headline and the numbers, then twelve systems at full size, each diagram directly below the paragraph that explains it.
 
 <a href="https://arihantdeva.com"><img src="./assets/profile.svg" width="100%" alt="Arihant Deva: the headline, the numbers, and all twelve systems drawn as animated diagrams: Lumina, Leviathan, Janus, Heimdall, Aegis, TrueSniper, Hunt, Artemis, Jarvis, Content Engines, Nexus Pathfinder and Inquire."></a>
 
