@@ -137,8 +137,8 @@ def parse_subset_cmap(b64s, issues, name):
 _order_counter = [0]
 
 
-def walk(elem, tx=0.0, ty=0.0):
-    """Yield (tag, attrs, absolute_translate, paint_order).
+def walk(elem, tx=0.0, ty=0.0, ts=1.0):
+    """Yield (tag, attrs, absolute_translate, paint_order, scale).
 
     Paint order is a single monotonically increasing counter across the WHOLE
     document. An earlier version restarted the counter per parent, so a rect in
@@ -146,19 +146,27 @@ def walk(elem, tx=0.0, ty=0.0):
     check fired on drawings that are perfectly correct (the site's plates, where
     labels sit above their group's boxes). Depth-first document order is exactly
     SVG's paint order.
+
+    Scale is tracked because the combined sheet places each plate inside a
+    `translate(x y) scale(s)` group. Ignoring the scale made every tile report as
+    overflowing the sheet: the local coordinates were measured as if they were
+    sheet coordinates, so a tile at x=44 looked like it ran to x=1576.
     """
     for child in elem:
         tag = child.tag.replace(NS, "")
-        cx, cy = tx, ty
+        cx, cy, cs = tx, ty, ts
         tr = child.get("transform") or ""
         m = re.search(r"translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)", tr)
         if m:
-            cx += float(m.group(1))
-            cy += float(m.group(2))
+            cx += float(m.group(1)) * ts
+            cy += float(m.group(2)) * ts
+        m = re.search(r"scale\(\s*(-?[\d.]+)(?:[ ,]+(-?[\d.]+))?", tr)
+        if m:
+            cs *= float(m.group(1))
         _order_counter[0] += 1
         order = _order_counter[0]
-        yield tag, child, cx, cy, order
-        yield from walk(child, cx, cy)
+        yield tag, child, cx, cy, order, cs
+        yield from walk(child, cx, cy, cs)
 
 
 def check(path, verbose=False):
@@ -185,7 +193,7 @@ def check(path, verbose=False):
     _order_counter[0] = 0  # reset per file: paint order is per-document
     rects = []
     texts = []
-    for tag, el, tx, ty, order in walk(root):
+    for tag, el, tx, ty, order, scale in walk(root):
         if tag == "rect":
             w, h = num(el.get("width")), num(el.get("height"))
             if w <= 0 or h <= 0:
@@ -215,8 +223,8 @@ def check(path, verbose=False):
             style = el.get("font-style") or "normal"
             if style not in ("italic", "normal"):
                 style = "normal"
-            x, y = tx + num(el.get("x")), ty + num(el.get("y"))
-            w, asc, desc = advance(family, weight, style, size, txt, ls)
+            x, y = tx + num(el.get("x")) * scale, ty + num(el.get("y")) * scale
+            w, asc, desc = advance(family, weight, style, size * scale, txt, ls * scale)
             if anchor == "middle":
                 x0 = x - w / 2
             elif anchor == "end":
@@ -229,8 +237,8 @@ def check(path, verbose=False):
                     "x0": x0,
                     "x1": x0 + w,
                     "y": y,
-                    "asc": asc * size,
-                    "desc": desc * size,
+                    "asc": asc * size * scale,
+                    "desc": desc * size * scale,
                     "order": order,
                     "family": family,
                     "weight": weight,

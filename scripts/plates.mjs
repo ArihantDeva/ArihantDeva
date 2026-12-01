@@ -178,6 +178,23 @@ export function headerHeight(copy) {
   return { lines, rule: COPY_TOP + (lines.length - 1) * COPY_SIZE * COPY_LEADING + 18 };
 }
 
+// The identity line is separable: the overview grid takes this on its own and
+// leaves the explanation to the full-width plates below it.
+export function identityLine({ part, name, status, statusColor }) {
+  // The name follows the part code at a measured offset. A fixed x could not
+  // clear the longest code: CONT-005 is 76.8 units wide from x=34, so it ends at
+  // 110.8, past the 104 the name used to start at.
+  const PART_X = 34;
+  const PART_SIZE = 12;
+  const PART_LS = 2.4;
+  const nameX = PART_X + advance(part, "mono", PART_SIZE, PART_LS) + 16;
+  return `
+${MONO(PART_X, 28, part, { size: PART_SIZE, fill: C.muted, ls: PART_LS })}
+${MONO(nameX, 31, name, { size: 23, weight: 500, fill: C.amber, ls: 3.4 })}
+${MONO(966, 28, status, { size: 12, fill: statusColor, ls: 2.2, anchor: "end" })}
+${circ(980, 45, 3, ` fill="${statusColor}" opacity="0.9"`)}`;
+}
+
 function header({ part, name, status, statusColor, copy }) {
   const { lines, rule } = headerHeight(copy);
   const copyEls = lines
@@ -185,10 +202,7 @@ function header({ part, name, status, statusColor, copy }) {
     .join("\n");
 
   return `
-${MONO(34, 28, part, { size: 10, fill: C.muted, ls: 2 })}
-${MONO(96, 30, name, { size: 19, weight: 500, fill: C.amber, ls: 3.4 })}
-${MONO(966, 28, status, { size: 10, fill: statusColor, ls: 2, anchor: "end" })}
-${circ(978, 44, 2.4, ` fill="${statusColor}" opacity="0.9"`)}
+${identityLine({ part, name, status, statusColor })}
 ${copyEls}
 ${lineEl(34, rule, 966, rule, ` stroke="${C.line}" stroke-width="1"`)}
 ${rect(34, rule - 1, 92, 2, ` fill="${C.amber}" class="sweepRule"`)}`;

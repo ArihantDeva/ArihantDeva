@@ -114,10 +114,11 @@ text{font-kerning:normal}
 </defs>
 <rect width="1000" height="400" fill="#0B0604"/>
 
-<text x="34" y="28" font-family="JetBrains Mono" font-size="10" font-weight="400" fill="#807971" letter-spacing="2">LUM-001</text>
-<text x="96" y="30" font-family="JetBrains Mono" font-size="19" font-weight="500" fill="#F7AC4D" letter-spacing="3.4">LUMINA</text>
-<text x="966" y="28" font-family="JetBrains Mono" font-size="10" font-weight="400" fill="#CC6349" text-anchor="end" letter-spacing="2">IN DEVELOPMENT</text>
-<circle cx="978" cy="44" r="2.4" fill="#CC6349" opacity="0.9"/>
+
+<text x="34" y="28" font-family="JetBrains Mono" font-size="12" font-weight="400" fill="#807971" letter-spacing="2.4">LUM-001</text>
+<text x="117.2" y="31" font-family="JetBrains Mono" font-size="23" font-weight="500" fill="#F7AC4D" letter-spacing="3.4">LUMINA</text>
+<text x="966" y="28" font-family="JetBrains Mono" font-size="12" font-weight="400" fill="#CC6349" text-anchor="end" letter-spacing="2.2">IN DEVELOPMENT</text>
+<circle cx="980" cy="45" r="3" fill="#CC6349" opacity="0.9"/>
 <text x="34" y="54" font-family="Instrument Serif" font-size="18" font-weight="400" fill="#BCB7AE">A wristband that reads the words you form in your mouth without speaking them. The decoding runs on the band itself, so the sound of your voice never</text>
 <text x="34" y="79.6" font-family="Instrument Serif" font-size="18" font-weight="400" fill="#BCB7AE">leaves your arm, and only the finished instruction is sent onward.</text>
 <line x1="34" y1="97.6" x2="966" y2="97.6" stroke="#38322B" stroke-width="1"/>

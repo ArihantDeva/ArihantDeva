@@ -114,10 +114,11 @@ text{font-kerning:normal}
 </defs>
 <rect width="1000" height="400" fill="#0B0604"/>
 
-<text x="34" y="28" font-family="JetBrains Mono" font-size="10" font-weight="400" fill="#807971" letter-spacing="2">ART-008</text>
-<text x="96" y="30" font-family="JetBrains Mono" font-size="19" font-weight="500" fill="#F7AC4D" letter-spacing="3.4">ARTEMIS</text>
-<text x="966" y="28" font-family="JetBrains Mono" font-size="10" font-weight="400" fill="#F7AC4D" text-anchor="end" letter-spacing="2">RUNNING</text>
-<circle cx="978" cy="44" r="2.4" fill="#F7AC4D" opacity="0.9"/>
+
+<text x="34" y="28" font-family="JetBrains Mono" font-size="12" font-weight="400" fill="#807971" letter-spacing="2.4">ART-008</text>
+<text x="117.2" y="31" font-family="JetBrains Mono" font-size="23" font-weight="500" fill="#F7AC4D" letter-spacing="3.4">ARTEMIS</text>
+<text x="966" y="28" font-family="JetBrains Mono" font-size="12" font-weight="400" fill="#F7AC4D" text-anchor="end" letter-spacing="2.2">RUNNING</text>
+<circle cx="980" cy="45" r="3" fill="#F7AC4D" opacity="0.9"/>
 <text x="34" y="54" font-family="Instrument Serif" font-size="18" font-weight="400" fill="#BCB7AE">An application engine that runs overnight: it finds a job posting, works out which screening system the employer uses, and rewrites a resume to match</text>
 <text x="34" y="79.6" font-family="Instrument Serif" font-size="18" font-weight="400" fill="#BCB7AE">the posting. It then scores that resume against a pass mark before filing it, and refuses to send one that scores below the mark.</text>
 <line x1="34" y1="97.6" x2="966" y2="97.6" stroke="#38322B" stroke-width="1"/>

@@ -4,7 +4,11 @@
 
 ## Projects
 
-Twelve systems. Each plate is a diagram of what it actually does.
+Twelve systems, as one sheet:
+
+<a href="https://arihantdeva.com"><img src="./assets/profile.svg" width="100%" alt="All twelve systems on one sheet: Lumina, Leviathan, Janus, Heimdall, Aegis, TrueSniper, Hunt, Artemis, Jarvis, Content Engines, Nexus Pathfinder and Inquire, each drawn as a diagram of what it does."></a>
+
+Each one explained below, with its diagram at full size.
 
 **Lumina.** A wristband that reads the words you form in your mouth without speaking them. The decoding runs on the band itself, so the sound of your voice never leaves your arm, and only the finished instruction is sent onward.
 

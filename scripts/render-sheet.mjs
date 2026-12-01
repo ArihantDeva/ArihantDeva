@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
-import { PLATES, STYLE, DEFS, headerHeight } from "./plates.mjs";
+import { PLATES, STYLE, DEFS, headerHeight, identityLine } from "./plates.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(ROOT, "assets");
@@ -182,11 +182,7 @@ const plates = Object.fromEntries(
 
 const allSvgs = [hero, numbers, ...Object.values(plates)];
 
-// Plate scale: the plates are 1000 units wide and the sheet is 1200 minus padding,
-// so they scale up slightly. Keeping the scale explicit means the y-arithmetic
-// below stays readable.
-const PLATE_SCALE = (SHEET_W - SHEET_PAD * 2) / 1000;
-const PLATE_H = 400 * PLATE_SCALE;
+
 
 // Every plate's CSS, merged. A selector that appears in several plates is emitted
 // once: the bodies are identical except for `.c0`'s delay, and where they differ
@@ -245,58 +241,103 @@ const declaredMotions = new Set(
 
 const scopedCSS = [...mergedRules].map(([sel, body]) => `.${sel}{${body}}`).join("\n");
 
-// Layout: work out every block's y before writing anything.
+// Layout: a two-column overview, not one 6270-unit column.
+//
+// A single column made the file 6270 units tall, which meant a reader saw the
+// hero and maybe the first project unless they scrolled a great distance. Paired
+// columns halve the height and put the whole set of twelve on screen at once,
+// which is what an overview at the top of a page is for. The price is scale:
+// each plate is drawn at 0.53 instead of 0.93, so the diagrams read as shapes and
+// the explanation is the thing that carries the meaning here. The per-plate
+// images below are unchanged and stay fully legible.
+const COLS = 2;
+const COL_GAP = 20;
+const COL_W = (SHEET_W - SHEET_PAD * 2 - COL_GAP * (COLS - 1)) / COLS;
+const TILE = { w: COL_W, h: (COL_W / 1000) * 400 };
+const tileScale = COL_W / 1000;
+
 let cursor = SHEET_PAD;
 const blocks = [];
 
-for (const [svg, kind, id] of [
-  [hero, "hero", null],
-  [numbers, "numbers", null],
+// Header blocks span the full width.
+for (const [svg, kind] of [
+  [hero, "hero"],
+  [numbers, "numbers"],
 ]) {
   const m = /width="(\d+)" height="(\d+)"/.exec(svg);
   const w = Number(m[1]);
   const h = Number(m[2]);
   const scale = (SHEET_W - SHEET_PAD * 2) / w;
-  blocks.push({ svg, kind, id, y: cursor, h: h * scale, scale });
+  blocks.push({ svg, kind, y: cursor, x: SHEET_PAD, scale, h: h * scale, w: SHEET_W - SHEET_PAD * 2 });
   cursor += h * scale + BLOCK.gap;
 }
 
-for (const id of ORDER) {
-  const svg = plates[id];
-  blocks.push({ svg, kind: "plate", id, y: cursor, h: PLATE_H, scale: PLATE_SCALE });
-  cursor += PLATE_H + BLOCK.gap;
-}
+// A hairline before the grid, so the overview reads as a separate movement.
+const gridTop = cursor;
+cursor += 12;
 
-const SHEET_H = Math.round(cursor - BLOCK.gap + SHEET_PAD);
+ORDER.forEach((id, i) => {
+  const col = i % COLS;
+  const row = Math.floor(i / COLS);
+  const x = SHEET_PAD + col * (COL_W + COL_GAP);
+  const y = cursor + row * (TILE.h + COL_GAP);
+  blocks.push({ svg: plates[id], kind: "plate", id, y, x, scale: tileScale, h: TILE.h, w: TILE.w });
+});
+
+const rows = Math.ceil(ORDER.length / COLS);
+const SHEET_H = Math.round(cursor + rows * (TILE.h + COL_GAP) - COL_GAP + SHEET_PAD);
 
 /* ── assemble ───────────────────────────────────────────────────────────── */
 
+// Each plate is clipped to its own tile. The plates were laid out for a full
+// sheet width, so at 0.53 some annotation would otherwise bleed into the
+// neighbouring tile.
 const body = blocks
-  .map(({ svg, kind, y, scale }) => {
+  .map(({ svg, kind, id, y, x, scale, w, h }) => {
     const inner = dissolve(svg);
-    // Plates are drawn on a 1000-unit grid; the hero and numbers on 1200. The
-    // scale normalises both onto the sheet width.
-    const srcW = kind === "plate" ? 1000 : 1200;
-    const x = sheetX(scale, srcW);
-    return `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
+    if (kind !== "plate") {
+      return `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
+    }
+
+    // Strip the whole explanation header out of the tile and put the identity
+    // line back. At 0.55 scale an 18-unit sentence renders at under 5 px, which
+    // is a smudge rather than words, so the paragraph belongs on the full-width
+    // plate below. Removing only the text was not enough: the header also owns a
+    // full-width rule and a sweeping accent bar, and leaving those behind drew
+    // them straight through the diagram.
+    const plate = PLATES[id];
+    const stripped = inner
+      .replace(/<text[^>]*font-family="Instrument Serif"[\s\S]*?<\/text>/g, "")
+      .replace(/<line x1="34"[^>]*y1="[\d.]+"[^>]*y2="[\d.]+"[^>]*\/>/g, "")
+      .replace(/<rect x="34" y="[\d.]+" width="92" height="2"[^>]*\/>/g, "");
+
+    if (stripped === inner) {
+      throw new Error(`tile strip did nothing for ${id}; the header shape changed`);
+    }
+    if (!/font-family="Instrument Serif"/.test(inner)) {
+      throw new Error(`tile ${id} has no explanation to strip; gate would not prove anything`);
+    }
+
+    const tile = stripped.replace(
+      /(<rect width="1000" height="400" fill="#0B0604"\/>)/,
+      `$1${identityLine(plate)}`
+    );
+
+    const clip = `clip-${id}`;
+    return (
+      `<clipPath id="${clip}"><rect x="0" y="0" width="1000" height="400"/></clipPath>` +
+      `<g clip-path="url(#${clip})" transform="translate(${x} ${y}) scale(${scale})">${tile}</g>`
+    );
   })
   .join("\n");
 
-function sheetX(scale, srcW) {
-  // Centre a block whose scaled width is narrower than the sheet.
-  const scaled = srcW * scale;
-  return Math.round((SHEET_W - scaled) / 2);
-}
-
-// Section rules between blocks, so twelve diagrams read as one document.
-const dividers = blocks
-  .slice(1)
-  .map(({ y }) => `<line x1="${SHEET_PAD}" y1="${Math.round(y - BLOCK.gap / 2)}" x2="${SHEET_W - SHEET_PAD}" y2="${Math.round(y - BLOCK.gap / 2)}" stroke="#38322B" stroke-width="1" opacity="0.6"/>`)
-  .join("\n");
+// One rule above the grid. Tiles are separated by their own borders, so a rule
+// between every block would read as a table rather than a document.
+const dividers = `<line x1="${SHEET_PAD}" y1="${gridTop}" x2="${SHEET_W - SHEET_PAD}" y2="${gridTop}" stroke="#38322B" stroke-width="1" opacity="0.6"/>`;
 
 // One sweep across the whole sheet, so the surface animates as a single object
 // rather than as twelve separate loops that happen to share a page.
-const sweep = `<rect class="sheetSweep" x="${SHEET_PAD}" y="${SHEET_PAD}" width="${SHEET_W - SHEET_PAD * 2}" height="1.6" fill="#F7AC4D" opacity="0.5"/>`;
+const sweep = `<rect class="sheetSweep" x="${SHEET_PAD}" y="${SHEET_PAD}" width="${SHEET_W - SHEET_PAD * 2}" height="1.6" fill="#F7AC4D" opacity="0.55"/>`;
 
 const faces = buildFaces(allSvgs);
 
