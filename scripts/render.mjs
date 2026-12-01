@@ -23,6 +23,7 @@ import { heroBody } from "./hero.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(ROOT, "assets");
+const BUILD = join(ROOT, ".build");
 const FONT_DIR = join(ROOT, "scripts/fonts");
 const CACHE = join(ROOT, "scripts/fonts/.cache");
 
@@ -283,16 +284,19 @@ function subsetAll() {
   });
 }
 
+// These are the blocks at the top of the combined sheet, so they are build
+// intermediates rather than published assets: the sheet is the only image the
+// page shows, and writing these to assets/ published them a second time.
 function pass2(list) {
-  mkdirSync(ASSETS, { recursive: true });
+  mkdirSync(BUILD, { recursive: true });
   let total = 0;
   for (const [name, fn] of list) {
     activeImage = name;
     const svg = fn();
-    writeFileSync(join(ASSETS, name), svg);
+    writeFileSync(join(BUILD, name), svg);
     const bytes = Buffer.byteLength(svg);
     total += bytes;
-    console.log(`  assets/${name.padEnd(16)} ${(bytes / 1024).toFixed(1).padStart(7)} KB`);
+    console.log(`  .build/${name.padEnd(16)} ${(bytes / 1024).toFixed(1).padStart(7)} KB`);
   }
   console.log(`  ${"total".padEnd(23)} ${(total / 1024).toFixed(1).padStart(7)} KB`);
 }

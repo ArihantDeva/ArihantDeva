@@ -368,9 +368,17 @@ def check(path, verbose=False):
 
 def main():
     verbose = "--verbose" in sys.argv
+    # Every SVG is checked, published or not. The plates and the header blocks
+    # became build intermediates when the page moved to a single sheet, but they
+    # are still the source the sheet is composed from, so a geometry fault that
+    # only exists in one plate has to fail here rather than hide inside the
+    # combined file where the same overlap is harder to attribute.
     paths = sorted(glob.glob(os.path.join(ASSETS, "*.svg")))
+    build = os.path.join(os.path.dirname(ASSETS), ".build")
+    if os.path.isdir(build):
+        paths += sorted(glob.glob(os.path.join(build, "*.svg")))
     if not paths:
-        sys.exit("no assets/*.svg, run scripts/render.mjs first")
+        sys.exit("no SVGs found, run scripts/render.mjs first")
 
     all_issues = []
     total_text = 0

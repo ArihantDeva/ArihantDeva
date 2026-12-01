@@ -17,6 +17,7 @@ import { PLATES, plate } from "./plates.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(ROOT, "assets");
+const BUILD = join(ROOT, ".build");
 const FONT_DIR = join(ROOT, "scripts/fonts");
 const CACHE = join(FONT_DIR, ".cache");
 
@@ -163,16 +164,23 @@ function facesFor(svg) {
     .join("\n");
 }
 
-mkdirSync(ASSETS, { recursive: true });
+// The per-plate files are an intermediate product, not a published asset.
+//
+// They used to be committed alongside the combined sheet and every one of them
+// was also shown in the README, so the same twelve diagrams existed twice on the
+// page and twice in the repo. Now render-sheet.mjs reads them from here and
+// composes the only image the page uses, so they are written to the gitignored
+// build directory instead of assets/.
+mkdirSync(BUILD, { recursive: true });
 
 let total = 0;
 for (const id of Object.keys(PLATES)) {
   const p = plate(id);
   const svg = p.svg.replace("__FACES__", facesFor(p.svg));
   const file = `plate-${id}.svg`;
-  writeFileSync(join(ASSETS, file), svg);
+  writeFileSync(join(BUILD, file), svg);
   const bytes = Buffer.byteLength(svg);
   total += bytes;
-  console.log(`  assets/${file.padEnd(24)} ${(bytes / 1024).toFixed(1).padStart(7)} KB`);
+  console.log(`  .build/${file.padEnd(24)} ${(bytes / 1024).toFixed(1).padStart(7)} KB`);
 }
 console.log(`  ${"total".padEnd(31)} ${(total / 1024).toFixed(1).padStart(7)} KB`);

@@ -33,6 +33,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = join(ROOT, "assets");
 const FONT_DIR = join(ROOT, "scripts/fonts");
 const CACHE = join(FONT_DIR, ".cache");
+const BUILD = join(ROOT, ".build");
 
 const SHEET_W = 1200;
 const SHEET_PAD = 44;
@@ -55,6 +56,9 @@ const ORDER = [
 ];
 
 const BG = "#0B0604";
+
+const esc = (v) =>
+  String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const unescapeXml = (s) =>
   s
@@ -174,10 +178,10 @@ function buildFaces(svgs) {
 // sheet reads as one document rather than twelve pasted images.
 const BLOCK = { head: 96, plate: 400, gap: 34 };
 
-const hero = readFileSync(join(ASSETS, "hero.svg"), "utf8");
-const numbers = readFileSync(join(ASSETS, "numbers.svg"), "utf8");
+const hero = readFileSync(join(BUILD, "hero.svg"), "utf8");
+const numbers = readFileSync(join(BUILD, "numbers.svg"), "utf8");
 const plates = Object.fromEntries(
-  ORDER.map((id) => [id, readFileSync(join(ASSETS, `plate-${id}.svg`), "utf8")])
+  ORDER.map((id) => [id, readFileSync(join(BUILD, `plate-${id}.svg`), "utf8")])
 );
 
 const allSvgs = [hero, numbers, ...Object.values(plates)];
@@ -241,25 +245,29 @@ const declaredMotions = new Set(
 
 const scopedCSS = [...mergedRules].map(([sel, body]) => `.${sel}{${body}}`).join("\n");
 
-// Layout: a two-column overview, not one 6270-unit column.
+// Layout: every plate at FULL size, stacked in reading order.
 //
-// A single column made the file 6270 units tall, which meant a reader saw the
-// hero and maybe the first project unless they scrolled a great distance. Paired
-// columns halve the height and put the whole set of twelve on screen at once,
-// which is what an overview at the top of a page is for. The price is scale:
-// each plate is drawn at 0.53 instead of 0.93, so the diagrams read as shapes and
-// the explanation is the thing that carries the meaning here. The per-plate
-// images below are unchanged and stay fully legible.
-const COLS = 2;
-const COL_GAP = 20;
-const COL_W = (SHEET_W - SHEET_PAD * 2 - COL_GAP * (COLS - 1)) / COLS;
-const TILE = { w: COL_W, h: (COL_W / 1000) * 400 };
-const tileScale = COL_W / 1000;
+// Two earlier layouts were both wrong in the same way: they traded size for
+// height. A single column at full width made the file 6270 units tall and a
+// two-column grid cut every plate to 0.55, which put an 18-unit sentence at
+// 9.8px and turned the diagrams into unreadable shapes. This keeps the plates at
+// their native 1000x400 and spends the height instead, which is the right trade
+// because this image is now the ONLY rendering of the projects on the page. The
+// separators between plates are the same rule-and-caption band the header
+// already uses, so the height does structural work rather than being inert.
+const PLATE_SCALE = Math.min(1, (SHEET_W - SHEET_PAD * 2) / 1000);
+const PLATE_W = 1000 * PLATE_SCALE;
+const PLATE_H = 400 * PLATE_SCALE;
 
-let cursor = SHEET_PAD;
+// Plates are separated by breathing room only. Each plate's own header already
+// carries its part code, name, status and explanation, so a caption band above it
+// announced the same project twice within 100 units.
+const PLATE_GAP = 40;
+
+let cursor = 0;
 const blocks = [];
+const captions = [];
 
-// Header blocks span the full width.
 for (const [svg, kind] of [
   [hero, "hero"],
   [numbers, "numbers"],
@@ -268,76 +276,63 @@ for (const [svg, kind] of [
   const w = Number(m[1]);
   const h = Number(m[2]);
   const scale = (SHEET_W - SHEET_PAD * 2) / w;
-  blocks.push({ svg, kind, y: cursor, x: SHEET_PAD, scale, h: h * scale, w: SHEET_W - SHEET_PAD * 2 });
-  cursor += h * scale + BLOCK.gap;
+  blocks.push({ svg, kind, y: cursor, x: SHEET_PAD, scale, h: h * scale });
+  cursor += h * scale;
 }
 
-// A hairline before the grid, so the overview reads as a separate movement.
-const gridTop = cursor;
-cursor += 12;
-
 ORDER.forEach((id, i) => {
-  const col = i % COLS;
-  const row = Math.floor(i / COLS);
-  const x = SHEET_PAD + col * (COL_W + COL_GAP);
-  const y = cursor + row * (TILE.h + COL_GAP);
-  blocks.push({ svg: plates[id], kind: "plate", id, y, x, scale: tileScale, h: TILE.h, w: TILE.w });
+  if (i > 0) cursor += PLATE_GAP;
+  const plateY = cursor;
+  blocks.push({
+    svg: plates[id],
+    kind: "plate",
+    id,
+    y: plateY,
+    x: Math.round((SHEET_W - PLATE_W) / 2),
+    scale: PLATE_SCALE,
+    h: PLATE_H,
+  });
+  cursor += PLATE_H;
 });
 
-const rows = Math.ceil(ORDER.length / COLS);
-const SHEET_H = Math.round(cursor + rows * (TILE.h + COL_GAP) - COL_GAP + SHEET_PAD);
+const SHEET_H = Math.round(cursor + SHEET_PAD);
 
 /* ── assemble ───────────────────────────────────────────────────────────── */
 
-// Each plate is clipped to its own tile. The plates were laid out for a full
-// sheet width, so at 0.53 some annotation would otherwise bleed into the
-// neighbouring tile.
+// Every plate goes in whole. Nothing is stripped and nothing is clipped: the
+// plate files and this sheet now render identically, which is the point of
+// removing the separate images from the page.
 const body = blocks
-  .map(({ svg, kind, id, y, x, scale, w, h }) => {
+  .map(({ svg, kind, x, y, scale }) => {
     const inner = dissolve(svg);
-    if (kind !== "plate") {
-      return `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
+    if (kind === "plate" && !/font-family="Instrument Serif"/.test(inner)) {
+      throw new Error("a plate is missing its explanation; the sheet is no longer full size");
     }
-
-    // Strip the whole explanation header out of the tile and put the identity
-    // line back. At 0.55 scale an 18-unit sentence renders at under 5 px, which
-    // is a smudge rather than words, so the paragraph belongs on the full-width
-    // plate below. Removing only the text was not enough: the header also owns a
-    // full-width rule and a sweeping accent bar, and leaving those behind drew
-    // them straight through the diagram.
-    const plate = PLATES[id];
-    const stripped = inner
-      .replace(/<text[^>]*font-family="Instrument Serif"[\s\S]*?<\/text>/g, "")
-      .replace(/<line x1="34"[^>]*y1="[\d.]+"[^>]*y2="[\d.]+"[^>]*\/>/g, "")
-      .replace(/<rect x="34" y="[\d.]+" width="92" height="2"[^>]*\/>/g, "");
-
-    if (stripped === inner) {
-      throw new Error(`tile strip did nothing for ${id}; the header shape changed`);
-    }
-    if (!/font-family="Instrument Serif"/.test(inner)) {
-      throw new Error(`tile ${id} has no explanation to strip; gate would not prove anything`);
-    }
-
-    const tile = stripped.replace(
-      /(<rect width="1000" height="400" fill="#0B0604"\/>)/,
-      `$1${identityLine(plate)}`
-    );
-
-    const clip = `clip-${id}`;
-    return (
-      `<clipPath id="${clip}"><rect x="0" y="0" width="1000" height="400"/></clipPath>` +
-      `<g clip-path="url(#${clip})" transform="translate(${x} ${y}) scale(${scale})">${tile}</g>`
-    );
+    return `<g transform="translate(${x} ${y}) scale(${scale})">${inner}</g>`;
   })
   .join("\n");
 
-// One rule above the grid. Tiles are separated by their own borders, so a rule
-// between every block would read as a table rather than a document.
-const dividers = `<line x1="${SHEET_PAD}" y1="${gridTop}" x2="${SHEET_W - SHEET_PAD}" y2="${gridTop}" stroke="#38322B" stroke-width="1" opacity="0.6"/>`;
+// A soft band of light that slides down the whole document.
+//
+// The earlier sweep was a 1.6-unit hairline travelling 6270 units in 11s. That is
+// 570 units a second: a streak that flickers past rather than something the eye
+// can follow, and on a sheet this tall it read as a glitch rather than motion.
+// This is a 260-unit gradient with no hard edges, paired with a second, dimmer
+// band offset by half a cycle so the descent has a rhythm instead of a gap.
+const SWEEP_H = 260;
+const SWEEP_SPAN = SHEET_H + SWEEP_H * 2;
+const sweepBand = (cls, dur, delay, peak) => `
+<linearGradient id="${cls}-g" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#F7AC4D" stop-opacity="0"/>
+<stop offset="0.45" stop-color="#F7AC4D" stop-opacity="${peak}"/>
+<stop offset="0.55" stop-color="#E5C057" stop-opacity="${peak * 0.8}"/>
+<stop offset="1" stop-color="#F7AC4D" stop-opacity="0"/>
+</linearGradient>
+<rect class="${cls}" style="animation-duration:${dur}s;animation-delay:${delay}s"
+      x="${SHEET_PAD}" y="${-SWEEP_H}" width="${SHEET_W - SHEET_PAD * 2}" height="${SWEEP_H}" fill="url(#${cls}-g)"/>`;
 
-// One sweep across the whole sheet, so the surface animates as a single object
-// rather than as twelve separate loops that happen to share a page.
-const sweep = `<rect class="sheetSweep" x="${SHEET_PAD}" y="${SHEET_PAD}" width="${SHEET_W - SHEET_PAD * 2}" height="1.6" fill="#F7AC4D" opacity="0.55"/>`;
+const sweep =
+  sweepBand("sheetSweep", 26, 0, 0.10) + sweepBand("sheetSweep2", 26, -13, 0.055);
 
 const faces = buildFaces(allSvgs);
 
@@ -348,20 +343,19 @@ ${faces}
 ${scopedCSS}
 ${keyframes}
 text{font-kerning:normal}
-.sheetSweep{animation:sheetSweep 11s cubic-bezier(.65,0,.35,1) infinite}
-@keyframes sheetSweep{0%{transform:translateY(0);opacity:0}4%{opacity:.5}96%{opacity:.5}100%{transform:translateY(${SHEET_H - SHEET_PAD * 2}px);opacity:0}}
+.sheetSweep,.sheetSweep2{animation-name:sheetSlide;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes sheetSlide{0%{transform:translateY(0)}100%{transform:translateY(${SWEEP_SPAN}px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transform:none!important}}
 </style>
 ${DEFS}
 <rect width="${SHEET_W}" height="${SHEET_H}" fill="${BG}"/>
 ${body}
-${dividers}
 ${sweep}
 </svg>`;
 
 const keyframeNames = new Set([...keyframes.matchAll(/@keyframes\s+([a-zA-Z0-9_-]+)/g)].map((m) => m[1]));
 const orphaned = [...declaredMotions].filter(
-  (n) => !keyframeNames.has(n) && n !== "sheetSweep"
+  (n) => !keyframeNames.has(n) && n !== "sheetSweep" && n !== "sheetSweep2"
 );
 if (orphaned.length) {
   throw new Error(
