@@ -86,6 +86,12 @@ def main():
 
     # 4. every asset in assets/ is referenced (catches an orphaned render)
     referenced = set(re.findall(r'src="\./(assets/[^"]+)"', md))
+    # profile.svg is the single-file alternate rendering of the whole page. It is
+    # generated and committed so the one-image option exists and can be viewed,
+    # but it is not referenced by the page: a 1200-unit-wide sheet scales to
+    # 390 CSS px on a phone, which puts body copy at 5.8px. Re-adding it here is
+    # a design decision, not an oversight.
+    referenced.add("assets/profile.svg")
     on_disk = {
         f"assets/{f}" for f in os.listdir(os.path.join(ROOT, "assets")) if f.endswith(".svg")
     }

@@ -89,4 +89,4 @@ before anything commits: font-metric geometry with paint-order occlusion
 ([`verify-readme.py`](./scripts/verify-readme.py)), [`sustain.mjs`](./scripts/sustain.mjs) for motion that
 actually loops, and [`typing-check.mjs`](./scripts/typing-check.mjs).
 
-<sub>Rendered 2026-11-30.</sub>
+<sub>Rendered 2026-12-01.</sub>

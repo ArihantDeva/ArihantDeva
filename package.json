@@ -5,11 +5,12 @@
   "type": "module",
   "description": "GitHub profile README: every image drawn as SVG by scripts/render.mjs and scripts/render-plates.mjs",
   "scripts": {
-    "build": "node scripts/stats.mjs && node scripts/render.mjs && node scripts/render-plates.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py && npm run motion",
-    "render": "node scripts/render.mjs && node scripts/render-plates.mjs",
+    "build": "node scripts/stats.mjs && node scripts/render.mjs && node scripts/render-plates.mjs && node scripts/render-sheet.mjs && python3 scripts/verify-svg.py && python3 scripts/verify-readme.py && npm run motion",
+    "render": "node scripts/render.mjs && node scripts/render-plates.mjs && node scripts/render-sheet.mjs",
     "stats": "node scripts/stats.mjs",
     "verify": "python3 scripts/verify-svg.py && python3 scripts/verify-readme.py",
-    "motion": "for f in assets/*.svg; do node scripts/sustain.mjs \"$PWD/$f\" 8 800; done"
+    "motion": "for f in assets/*.svg; do node scripts/sustain.mjs \"$PWD/$f\" 8 800; done",
+    "sheet": "node scripts/render-sheet.mjs"
   },
   "engines": {
     "node": ">=20"
